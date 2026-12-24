@@ -45,7 +45,7 @@ A wicket adds a notification for each subscribed endpoint in the scoring transac
 
 ## Deployment
 
-The production [Compose configuration](compose.production.yml) places Caddy in front of the static web build and private API. Both the API and worker depend on a successful release job that migrates PostgreSQL and seeds the demo. The API checks both stores at `/api/ready`. The [read-only observer](tests/load/observe.ts) separately checks simulator progress, WebSocket delivery and HTTP replay. The web, API and worker share one host. With no Compose profiles, the release job, API and worker use Neon, and only the API and worker receive the Upstash TCP URL. The optional `bundled-db` and `bundled-redis` profiles run the respective stores on the host. Keep independent database backups.
+The production [Compose configuration](compose.production.yml) runs Caddy, the static web build, API, worker, PostgreSQL and Redis on one host. Only Caddy publishes ports 80 and 443; the data stores remain on Compose's private network. The API and worker receive mounted store credentials, and both depend on a successful release job that migrates PostgreSQL and seeds the demo. The API checks both stores at `/api/ready`. The [read-only observer](tests/load/observe.ts) separately checks simulator progress, WebSocket delivery and HTTP replay. Keep independent database backups.
 
 ## Scaling the hub
 
