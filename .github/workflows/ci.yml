@@ -1,0 +1,135 @@
+name: Verify and deploy
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      KRIKBUZZ_TEST: '1'
+      SIMULATOR_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Verify private production databases and credential mounts
+        run: |
+          sh docker/init-stores.sh production
+          GHCR_IMAGE_PREFIX=ghcr.io/example/krikbuzz-live IMAGE_TAG=verify \
+            docker compose --env-file .env.example -f compose.production.yml config --format json |
+            jq -e '.services |
+              (keys == ["api", "postgres", "redis", "release", "web", "worker"]) and
+              (all(.postgres, .redis; (.ports | length) == 0)) and
+              (all(.api, .worker; ([.secrets[].source] | sort) == ["postgres_password", "redis_config"])) and
+              ([.release.secrets[].source] == ["postgres_password"]) and
+              ((.web.secrets | length) == 0)'
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check && bun run lint && bun run typecheck && bun run test
+      - name: Start isolated PostgreSQL and Redis
+        run: bun run docker:test
+      - run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: bun run db:migrate && bun run db:seed && bun run test:integration
+      - run: bunx playwright install --with-deps chromium
+      - name: Verify API contracts and desktop and mobile flows
+        run: |
+          bun run start &
+          api_pid=$!
+          bun run --cwd apps/web dev &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4000/api/ready
+          curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://localhost:5173/ -o /dev/null
+          bun run test:contract
+          bun run test:e2e --workers=2
+      - run: bun run build
+      - name: Build deployment images and validate HTTPS proxy
+        run: |
+          GHCR_IMAGE_PREFIX=ghcr.io/example/krikbuzz-live IMAGE_TAG=verify \
+            docker compose --env-file .env.example -f compose.production.yml build api worker web
+          GHCR_IMAGE_PREFIX=ghcr.io/example/krikbuzz-live IMAGE_TAG=verify \
+            docker compose --env-file .env.example -f compose.production.yml run --rm --no-deps web caddy validate --config /etc/caddy/Caddyfile
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Set lowercase GHCR image prefix
+        id: image
+        run: |
+          echo "prefix=ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - name: Authenticate to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/api.Dockerfile
+          push: true
+          tags: ${{ steps.image.outputs.prefix }}-api:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Publish worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/worker.Dockerfile
+          push: true
+          tags: ${{ steps.image.outputs.prefix }}-worker:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Publish web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/web.Dockerfile
+          target: production
+          push: true
+          tags: ${{ steps.image.outputs.prefix }}-web:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, lightsail-deploy]
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set deployment image tag
+        run: |
+          echo "GHCR_IMAGE_PREFIX=ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=$GITHUB_SHA" >> "$GITHUB_ENV"
+      - name: Authenticate to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull and deploy this commit
+        run: |
+          set -eu
+          deploy_dir="$HOME/krikbuzz-live"
+          compose() {
+            docker compose \
+              --project-directory "$deploy_dir" \
+              --env-file "$deploy_dir/.env.production" \
+              -f "$GITHUB_WORKSPACE/compose.production.yml" "$@"
+          }
+          test -s "$deploy_dir/.env.production"
+          test -s "$deploy_dir/.secrets/krikbuzz-production/postgres"
+          test -s "$deploy_dir/.secrets/krikbuzz-production/redis.conf"
+          compose pull
+          compose up -d --wait --wait-timeout 180
+          compose ps -a

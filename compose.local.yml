@@ -1,0 +1,47 @@
+name: krikbuzz-live
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: krikbuzz
+      POSTGRES_DB: krikbuzz
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command:
+      [
+        'postgres',
+        '-c',
+        'track_commit_timestamp=on',
+        '-c',
+        'hba_file=/etc/postgresql/pg_hba.local.conf',
+      ]
+    ports: ['127.0.0.1:55432:5432']
+    volumes:
+      - krikbuzz-data:/var/lib/postgresql/data
+      - ./docker/pg_hba.local.conf:/etc/postgresql/pg_hba.local.conf:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'krikbuzz',
+          '-d',
+          'krikbuzz',
+        ]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server']
+    ports: ['127.0.0.1:56379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 2s
+      retries: 15
+volumes:
+  krikbuzz-data:

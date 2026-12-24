@@ -1,0 +1,20 @@
+{
+  "name": "@krikbuzz/worker",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "build": "bun build src/index.ts --target=bun --packages=external --outdir=dist"
+  },
+  "dependencies": {
+    "@krikbuzz/ai": "workspace:*",
+    "@krikbuzz/database": "workspace:*",
+    "@krikbuzz/engine": "workspace:*",
+    "@krikbuzz/env": "workspace:*",
+    "@krikbuzz/logger": "workspace:*",
+    "@krikbuzz/redis": "workspace:*",
+    "@types/web-push": "^3.6.4",
+    "web-push": "^4.0.0"
+  }
+}

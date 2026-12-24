@@ -1,0 +1,10 @@
+{
+  "name": "@krikbuzz/database",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@krikbuzz/engine": "workspace:*",
+    "@krikbuzz/env": "workspace:*"
+  }
+}

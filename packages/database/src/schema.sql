@@ -1,0 +1,15 @@
+create table users(id uuid primary key default gen_random_uuid(),normalized_email text not null unique,name text not null,password_hash text not null,role text not null default 'fan' check(role in ('fan','admin')));
+create table teams(id serial primary key,name text not null unique);
+create table players(team_id integer references teams,slot integer check(slot between 0 and 10),name text not null,primary key(team_id,slot));
+create table matches(id text primary key,home integer not null references teams,away integer not null references teams,seq integer not null default 0,state jsonb not null,ticked timestamptz);
+create table deliveries(match_id text references matches,seq integer check(seq>0),innings integer not null,over_no integer not null,event jsonb not null,created_at timestamptz not null default clock_timestamp(),primary key(match_id,seq));
+create index delivery_over on deliveries(match_id,innings,over_no);
+create table predictions(id bigserial primary key,user_id uuid not null references users,match_id text not null references matches,innings integer not null,over_no integer not null,bucket text not null check(bucket in ('0-5','6-10','11+')),status text not null default 'open',unique(user_id,match_id,innings,over_no));
+create index prediction_over on predictions(match_id,innings,over_no);
+create table points(prediction_id bigint primary key references predictions,points integer not null check(points in (0,3,10)));
+create table chat(id bigserial primary key,match_id text not null references matches,user_id uuid not null references users,body text not null,created_at timestamptz not null default now());
+create index chat_history on chat(match_id,id);
+create table outbox(id bigserial primary key,match_id text not null references matches,event jsonb not null);
+create table jobs(match_id text,seq integer,kind text,attempts integer not null default 0,status text not null default 'pending',primary key(match_id,seq,kind),foreign key(match_id,seq) references deliveries);
+create index pending_jobs on jobs(seq) where status='pending';
+create table annotations(match_id text,seq integer,kind text,payload jsonb not null,primary key(match_id,seq,kind),foreign key(match_id,seq,kind) references jobs);

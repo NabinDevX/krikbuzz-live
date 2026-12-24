@@ -1,0 +1,141 @@
+name: krikbuzz-production
+
+secrets:
+  postgres_password:
+    file: ./.secrets/krikbuzz-production/postgres
+  redis_config:
+    file: ./.secrets/krikbuzz-production/redis.conf
+
+x-postgres-secret: &postgres-secret
+  source: postgres_password
+  target: postgres
+
+x-redis-secret: &redis-secret
+  source: redis_config
+  target: redis.conf
+
+x-runtime: &runtime
+  NODE_ENV: production
+  GEMINI_MODEL: ${GEMINI_MODEL:?required}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:?required}
+  GROQ_MODEL: ${GROQ_MODEL:?required}
+  GROQ_API_KEY: ${GROQ_API_KEY:?required}
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+
+x-dependencies: &dependencies
+  release:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: krikbuzz
+      POSTGRES_DB: krikbuzz
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres
+    secrets: [*postgres-secret]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'krikbuzz',
+          '-d',
+          'krikbuzz',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    secrets: [*redis-secret]
+    restart: unless-stopped
+    command: ['redis-server', '/run/secrets/redis.conf', '--appendonly', 'yes']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "REDISCLI_AUTH=$$(cut -d ' ' -f 2 /run/secrets/redis.conf) redis-cli ping | grep -qx PONG",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  release:
+    image: ${GHCR_IMAGE_PREFIX:?set GHCR_IMAGE_PREFIX}-api:${IMAGE_TAG:?set IMAGE_TAG}
+    build: { context: ., dockerfile: docker/api.Dockerfile }
+    command: ['sh', '-ec', 'bun run db:migrate && bun run db:seed']
+    environment:
+      NODE_ENV: production
+    secrets: [*postgres-secret]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: ${GHCR_IMAGE_PREFIX:?set GHCR_IMAGE_PREFIX}-api:${IMAGE_TAG:?set IMAGE_TAG}
+    build: { context: ., dockerfile: docker/api.Dockerfile }
+    restart: unless-stopped
+    secrets: [*postgres-secret, *redis-secret]
+    depends_on: *dependencies
+    environment:
+      <<: *runtime
+      TRUST_PROXY: 'true'
+      JWT_SECRET: ${JWT_SECRET:?required}
+      OWNER_EMAIL: ${OWNER_EMAIL:?required}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:?required}
+      BREVO_API_KEY: ${BREVO_API_KEY:?required}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:?required}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Krikbuzz Live}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'bun',
+          '-e',
+          "if (!(await fetch('http://127.0.0.1:4000/api/ready')).ok) process.exit(1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    image: ${GHCR_IMAGE_PREFIX:?set GHCR_IMAGE_PREFIX}-worker:${IMAGE_TAG:?set IMAGE_TAG}
+    build: { context: ., dockerfile: docker/worker.Dockerfile }
+    restart: unless-stopped
+    secrets: [*postgres-secret, *redis-secret]
+    depends_on: *dependencies
+    environment: *runtime
+
+  web:
+    image: ${GHCR_IMAGE_PREFIX:?set GHCR_IMAGE_PREFIX}-web:${IMAGE_TAG:?set IMAGE_TAG}
+    build: { context: ., dockerfile: docker/web.Dockerfile, target: production }
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - certificates:/data
+      - caddyconfig:/config
+
+volumes:
+  pgdata:
+  redisdata:
+  certificates:
+  caddyconfig:

@@ -1,0 +1,13 @@
+{
+  "name": "@krikbuzz/ai",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@krikbuzz/env": "workspace:*",
+    "@krikbuzz/logger": "workspace:*",
+    "@krikbuzz/redis": "workspace:*",
+    "groq-sdk": "^1.6.0"
+  }
+}

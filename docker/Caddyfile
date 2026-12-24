@@ -1,0 +1,20 @@
+https://krikbuzzlive.nabinbera.in {
+  encode zstd gzip
+  header {
+    Referrer-Policy strict-origin-when-cross-origin
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+  }
+
+  @backend path /api/* /ws
+  handle @backend {
+    reverse_proxy api:4000
+  }
+
+  handle {
+    root * /srv
+    header /sw.js Cache-Control "no-cache"
+    try_files {path} /index.html
+    file_server
+  }
+}

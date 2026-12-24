@@ -1,0 +1,6 @@
+{
+  "name": "@krikbuzz/tsconfig",
+  "private": true,
+  "type": "module",
+  "exports": "./*"
+}

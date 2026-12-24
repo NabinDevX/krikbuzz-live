@@ -1,0 +1,9 @@
+node_modules
+dist
+bun.lock
+docs/stitch
+.github/mcp.json
+
+packages/database/migrations/meta/*.json
+packages/database/migrations/relations.ts
+packages/database/migrations/schema.ts

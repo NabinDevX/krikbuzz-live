@@ -1,0 +1,56 @@
+# Bun workspaces share the root lockfile
+node_modules/
+bun.lockb
+**/bun.lock
+!/bun.lock
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# Build output and tool caches
+dist/
+.turbo/
+.vite/
+.vite-temp/
+.cache/
+.eslintcache
+*.tsbuildinfo
+
+# Local secrets and tool configuration
+.env
+.env.*
+!/.env.example
+/.github/mcp.json
+.secrets/
+/.vscode/mcp.json
+/.aws/
+/.codex/
+/.agents/
+/docs/stitch/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Coverage and Playwright artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/
+
+# Local runtime files and database backups
+*.log
+*.pid
+*.dump
+*.sql.gz
+dump.rdb
+appendonlydir/
+
+# Editor and operating system files
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

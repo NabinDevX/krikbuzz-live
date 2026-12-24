@@ -1,0 +1,171 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Krikbuzz Live Stitch Design System Tokens */
+  --color-primary: #00261a;
+  --color-primary-container: #0f3d2e;
+  --color-primary-hover: #143b30;
+  --color-primary-fixed: #beedd7;
+  --color-primary-fixed-dim: #a2d1bb;
+  --color-on-primary: #ffffff;
+  --color-on-primary-fixed: #002116;
+  --color-on-primary-container: #7ba894;
+
+  --color-secondary: #416900;
+  --color-secondary-container: #acf847;
+  --color-secondary-fixed: #acf847;
+  --color-secondary-fixed-dim: #91db2a;
+  --color-lime-accent: #84cc16;
+  --color-lime-light: #a3e635;
+  --color-on-secondary-fixed: #102000;
+  --color-on-secondary-container: #457000;
+
+  --color-slate-canvas: #f4f6f4;
+  --color-surface: #f8faf8;
+  --color-surface-low: #f2f4f2;
+  --color-surface-container: #eceeec;
+  --color-surface-high: #e6e9e7;
+  --color-surface-highest: #e1e3e1;
+  --color-surface-card: #ffffff;
+
+  --color-ink: #191c1b;
+  --color-ink-muted: #414944;
+  --color-outline: #717974;
+  --color-outline-variant: #c0c8c3;
+  --color-border-subtle: #dce3de;
+
+  --color-wicket: #dc2626;
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+  --color-milestone: #d97706;
+
+  --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  color-scheme: light;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: var(--color-slate-canvas);
+  --background: #f4f6f4;
+  --foreground: #191c1b;
+  --card: #ffffff;
+  --card-foreground: #191c1b;
+  --popover: #ffffff;
+  --popover-foreground: #191c1b;
+  --primary-foreground: #ffffff;
+  --secondary-foreground: #ffffff;
+  --muted: #f2f4f2;
+  --muted-foreground: #414944;
+  --accent: #acf847;
+  --accent-foreground: #102000;
+  --destructive: #ba1a1a;
+  --border: #dce3de;
+  --input: #c0c8c3;
+  --ring: #0f3d2e;
+  --radius: 0.75rem;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--color-slate-canvas);
+  overflow-x: clip;
+}
+
+html {
+  scroll-behavior: auto;
+  scroll-padding-top: 5rem;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.match-card {
+  background-color: #ffffff;
+  border: 1px solid #dce3de;
+  border-radius: 1rem;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.match-card-interactive:hover {
+  border-color: rgba(15, 61, 46, 0.3);
+  box-shadow: 0 4px 12px rgba(15, 61, 46, 0.06);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+:focus-visible {
+  outline: 2px solid #0f3d2e;
+  outline-offset: 2px;
+}
+
+.on-dark :focus-visible {
+  outline-color: #acf847;
+}
+
+@keyframes score-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-live-dot {
+  animation: score-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-live-dot,
+  .animate-pulse {
+    animation: none;
+  }
+}
