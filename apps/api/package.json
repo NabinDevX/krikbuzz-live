@@ -8,12 +8,16 @@
     "build": "bun build src/index.ts --target=bun --packages=external --outdir=dist"
   },
   "dependencies": {
-    "@krikbuzz/database": "workspace:*",
     "@krikbuzz/ai": "workspace:*",
-    "@krikbuzz/redis": "workspace:*",
-    "@krikbuzz/engine": "workspace:*",
     "@krikbuzz/contracts": "workspace:*",
+    "@krikbuzz/database": "workspace:*",
+    "@krikbuzz/engine": "workspace:*",
     "@krikbuzz/env": "workspace:*",
-    "@krikbuzz/logger": "workspace:*"
+    "@krikbuzz/logger": "workspace:*",
+    "@krikbuzz/redis": "workspace:*",
+    "nodemailer": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2"
   }
 }

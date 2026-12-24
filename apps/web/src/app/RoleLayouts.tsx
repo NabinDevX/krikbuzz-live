@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   BarChart3,
   Bot,
@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Target,
   Trophy,
-  UserRound,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -38,7 +37,6 @@ const publicNavigation: NavigationItem[] = [
 
 const fanNavigation: NavigationItem[] = [
   { label: 'Live Matches', to: '/fan/', icon: Radio },
-  { label: 'My Predictions', to: '/profile', icon: Target },
   {
     label: 'Leaderboard',
     to: '/matches/demo/leaderboard',
@@ -49,8 +47,18 @@ const fanNavigation: NavigationItem[] = [
 ]
 
 const adminNavigation: NavigationItem[] = [
-  { label: 'Admin Dashboard', to: '/admin', icon: ShieldCheck },
-  { label: 'Simulator Controls', to: '/admin#simulator-controls', icon: Play },
+  {
+    label: 'Admin Dashboard',
+    to: '#admin-dashboard',
+    icon: ShieldCheck,
+    anchor: true,
+  },
+  {
+    label: 'Simulator Controls',
+    to: '#simulator-controls',
+    icon: Play,
+    anchor: true,
+  },
 ]
 
 function AppHeader({
@@ -66,9 +74,29 @@ function AppHeader({
   const [profileOpen, setProfileOpen] = useState(false)
   const { name, signOut } = session()
   const location = useLocation()
+  const [activeHash, setActiveHash] = useState(location.hash)
   const isPublic = variant === 'public'
+  const isFanAccountPage = variant === 'fan' && location.pathname === '/account'
+  const visibleNavigation = isFanAccountPage ? [] : navigation
+  const mobileNavigation =
+    variant === 'fan'
+      ? visibleNavigation.filter(
+          (item) => item.label === 'Fan Chat' || item.label === 'Ask the Match',
+        )
+      : visibleNavigation
   const desktopNavigationBreakpoint = isPublic ? 'md:flex' : 'lg:flex'
   const menuBreakpoint = isPublic ? 'md:hidden' : 'lg:hidden'
+
+  useEffect(() => {
+    const updateHash = () => setActiveHash(window.location.hash)
+    updateHash()
+    window.addEventListener('hashchange', updateHash)
+    window.addEventListener('popstate', updateHash)
+    return () => {
+      window.removeEventListener('hashchange', updateHash)
+      window.removeEventListener('popstate', updateHash)
+    }
+  }, [location.hash])
 
   const closeMenu = () => setMenuOpen(false)
   const closeProfile = () => setProfileOpen(false)
@@ -79,6 +107,11 @@ function AppHeader({
   }
 
   const renderNavigationItem = (item: NavigationItem, mobile = false) => {
+    const isLocalAnchor = item.anchor && item.to.startsWith('#')
+    const isAnchorActive =
+      isLocalAnchor &&
+      (activeHash === item.to ||
+        (!activeHash && item.to === '#admin-dashboard'))
     const className = mobile
       ? 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-ink hover:bg-surface-low'
       : `whitespace-nowrap border-b-2 pb-1 text-sm font-semibold transition-colors ${
@@ -93,7 +126,16 @@ function AppHeader({
           key={item.label}
           href={item.to}
           onClick={closeMenu}
-          className={className}
+          aria-current={isAnchorActive ? 'location' : undefined}
+          className={
+            mobile
+              ? `${className} ${isAnchorActive ? 'bg-surface-low text-primary' : ''}`
+              : `whitespace-nowrap border-b-2 pb-1 text-sm font-semibold transition-colors ${
+                  isAnchorActive
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-ink-muted hover:text-primary'
+                }`
+          }
         >
           {mobile && item.icon && (
             <item.icon className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -143,12 +185,14 @@ function AppHeader({
               <BrandMark />
             </span>
           </Link>
-          <nav
-            aria-label={`${variant} navigation`}
-            className={`hidden items-center gap-5 lg:gap-6 ${desktopNavigationBreakpoint}`}
-          >
-            {navigation.map((item) => renderNavigationItem(item))}
-          </nav>
+          {visibleNavigation.length > 0 && (
+            <nav
+              aria-label={`${variant} navigation`}
+              className={`hidden items-center gap-5 lg:gap-6 ${desktopNavigationBreakpoint}`}
+            >
+              {visibleNavigation.map((item) => renderNavigationItem(item))}
+            </nav>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -192,28 +236,19 @@ function AppHeader({
                   aria-label={`${variant} profile`}
                   className="absolute right-0 top-full z-50 mt-2 w-52 rounded-xl border border-border-subtle bg-white p-2 shadow-lg"
                 >
-                  <Link
-                    role="menuitem"
-                    to="/account"
-                    onClick={() => {
-                      closeMenu()
-                      closeProfile()
-                    }}
-                    className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-surface-low"
-                  >
-                    {variant === 'admin' ? 'Admin Profile' : 'My Profile'}
-                  </Link>
-                  <Link
-                    role="menuitem"
-                    to="/change-password"
-                    onClick={() => {
-                      closeMenu()
-                      closeProfile()
-                    }}
-                    className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-surface-low"
-                  >
-                    Change Password
-                  </Link>
+                  {location.pathname !== '/account' && (
+                    <Link
+                      role="menuitem"
+                      to="/account"
+                      onClick={() => {
+                        closeMenu()
+                        closeProfile()
+                      }}
+                      className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-surface-low"
+                    >
+                      {variant === 'admin' ? 'Admin Profile' : 'My Account'}
+                    </Link>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -228,21 +263,23 @@ function AppHeader({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            className={`rounded-lg border border-outline-variant p-2 text-primary hover:bg-surface-low ${menuBreakpoint}`}
-            aria-label={
-              menuOpen ? 'Close navigation menu' : 'Open navigation menu'
-            }
-            aria-expanded={menuOpen}
-          >
-            {menuOpen ? (
-              <X className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
+          {visibleNavigation.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              className={`rounded-lg border border-outline-variant p-2 text-primary hover:bg-surface-low ${menuBreakpoint}`}
+              aria-label={
+                menuOpen ? 'Close navigation menu' : 'Open navigation menu'
+              }
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
@@ -251,54 +288,7 @@ function AppHeader({
           aria-label="Mobile navigation"
           className={`overflow-hidden space-y-1 border-t border-border-subtle bg-white px-4 py-4 shadow-lg ${menuBreakpoint}`}
         >
-          {navigation.map((item) => renderNavigationItem(item, true))}
-          {isPublic ? (
-            <div className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-3">
-              <Link
-                to="/login"
-                onClick={closeMenu}
-                className="rounded-lg border border-outline-variant px-3 py-2.5 text-center text-sm font-semibold text-primary"
-              >
-                Sign In
-              </Link>
-              <Link
-                to="/signup"
-                onClick={closeMenu}
-                className="rounded-lg bg-primary-container px-3 py-2.5 text-center text-sm font-semibold text-white"
-              >
-                Get Started
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-1 border-t border-border-subtle pt-3">
-              <Link
-                to="/account"
-                onClick={closeMenu}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-ink hover:bg-surface-low"
-              >
-                <UserRound
-                  className="h-4 w-4 text-primary"
-                  aria-hidden="true"
-                />
-                {variant === 'admin' ? 'Admin Profile' : 'My Profile'}
-              </Link>
-              <Link
-                to="/change-password"
-                onClick={closeMenu}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-ink hover:bg-surface-low"
-              >
-                Change Password
-              </Link>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-error hover:bg-error-container/40"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Logout
-              </button>
-            </div>
-          )}
+          {mobileNavigation.map((item) => renderNavigationItem(item, true))}
         </nav>
       )}
     </header>
@@ -338,11 +328,9 @@ function FanBottomNavigation() {
   const path = location.pathname
   const isLeaderboard = path.endsWith('/leaderboard')
   const isPredictions = path.endsWith('/predictions')
-  const isProfile = path === '/profile' || path === '/account'
   const isMatches =
     !isLeaderboard &&
     !isPredictions &&
-    !isProfile &&
     (path === '/fan' || path === '/fan/' || path.startsWith('/matches/'))
 
   const items = [
@@ -359,13 +347,12 @@ function FanBottomNavigation() {
       icon: Target,
       active: isPredictions,
     },
-    { label: 'Profile', to: '/profile', icon: UserRound, active: isProfile },
   ]
 
   return (
     <nav
       aria-label="Fan shortcuts"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border-subtle bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-border-subtle bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon
@@ -489,22 +476,4 @@ export function RoleAwareLayout() {
     return role === 'admin' ? <AdminLayout /> : <FanLayout />
   }
   return <PublicLayout />
-}
-
-export function LegacyMatchesRedirect() {
-  const authStatus = session((state) => state.authStatus)
-  const role = session((state) => state.role)
-
-  return (
-    <Navigate
-      to={
-        authStatus !== 'authenticated'
-          ? '/'
-          : role === 'admin'
-            ? '/admin'
-            : '/fan/'
-      }
-      replace
-    />
-  )
 }

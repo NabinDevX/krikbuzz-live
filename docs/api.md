@@ -32,6 +32,12 @@ All JSON errors use `{ "error": "..." }`. Protected endpoints require
 | GET    | `/api/me`                         | Bearer token                                                                  | `{ "user", "predictions", "emailVerified", "hasPassword" }`                                      |
 | GET    | `/api/admin/ai-usage`             | Admin Bearer token                                                            | `{ "scope": "api-process", "resetOnRestart": true, "requestsPerMinute": ..., "providers": ... }` |
 
+When Gmail AMP approval email is enabled, its buttons submit the same
+`decision` and `confirmed` values to the POST decision route as a
+URL-encoded form. Standard API clients continue to send JSON. Both paths use
+the same expiring, one-use token; the non-AMP email links open a page that asks
+for an explicit confirmation.
+
 ### Choosing a sign-in method
 
 Use JSON with exactly one credential type. The server assigns the role. Both fan signup methods return a 24-hour bearer token. Password signup requires at least eight characters. Email verification is optional for fans.
@@ -96,12 +102,12 @@ The [React router](../apps/web/src/app/App.tsx) defines the page paths. Saved se
 
 | Page                                                                       | Integration                                                                                                                                                |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`, `/matches`                                                            | Public landing page and role-aware redirect                                                                                                                |
+| `/`                                                                        | Public landing page                                                                                                                                        |
 | `/signup`, `/login`                                                        | Email or Google credentials through the [authentication endpoints](#health-and-authentication)                                                             |
 | `/fan/`                                                                    | Match list, featured leaderboard and live WebSocket feed                                                                                                   |
 | `/matches/:id`                                                             | Public match centre with [delivery replay](#websocket) and [wicket alerts](#wicket-alerts)                                                                 |
 | `/matches/:id/:tab`                                                        | `scorecard`, `commentary`, `predictions`, `leaderboard`, `chat` and `ask` use the [match endpoints](#matches)                                              |
-| `/profile`, `/account`                                                     | Session details, prediction history and optional fan email verification                                                                                    |
+| `/account`                                                                 | Canonical account page with session details, prediction history and optional fan email verification                                                        |
 | `/admin`                                                                   | Approved administrator console with match simulation and AI usage                                                                                          |
 | `/unauthorized`                                                            | Signed-in users who open a page restricted to the other role see a link back to their own dashboard. Signed-out visitors to protected pages go to sign-in. |
 | `/admin/request`, `/admin/decision/:token`                                 | Administrator email verification and owner decision                                                                                                        |

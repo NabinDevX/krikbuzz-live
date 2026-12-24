@@ -83,7 +83,7 @@ export function AdminDashboardPage() {
   const activeMatch = matchesQuery.data?.matches.find((m) => m.id === matchId)
 
   return (
-    <div className="space-y-6">
+    <div id="admin-dashboard" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="w-11 h-11 rounded-xl bg-primary-container text-secondary-container flex items-center justify-center shrink-0">

@@ -60,7 +60,7 @@ test.beforeEach(async ({ page }) => {
 test('profile opt-in notifies only live wickets and the match bell turns it off', async ({
   page,
 }) => {
-  await page.goto('/profile')
+  await page.goto('/account')
   const toggle = switchFor(page)
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   expect(
@@ -108,14 +108,14 @@ test('profile opt-in notifies only live wickets and the match bell turns it off'
   expect(await page.evaluate(() => sessionStorage.getItem('alertCount'))).toBe(
     '1',
   )
-  await page.goto('/profile')
+  await page.goto('/account')
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
 })
 
 test('denied permission keeps alerts off and explains how to unblock them', async ({
   page,
 }) => {
-  await page.goto('/profile')
+  await page.goto('/account')
   await page.evaluate(() => sessionStorage.setItem('decision', 'denied'))
   const toggle = switchFor(page)
   await toggle.click()
@@ -131,7 +131,7 @@ test('unsupported browsers show a disabled switch', async ({ page }) => {
       configurable: true,
     }),
   )
-  await page.goto('/profile')
+  await page.goto('/account')
   await expect(switchFor(page)).toBeDisabled()
   await expect(
     page.getByText(/Browser notifications are unavailable/),

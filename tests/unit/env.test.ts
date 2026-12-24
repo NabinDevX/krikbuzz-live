@@ -206,3 +206,42 @@ test('production uses the configured code origin and rejects example secrets', (
     }
   }
 })
+
+test('Gmail AMP email requires SMTP credentials and validates its port', () => {
+  const keys = [
+    'AMP_EMAIL_ENABLED',
+    'BREVO_SENDER_EMAIL',
+    'BREVO_SMTP_HOST',
+    'BREVO_SMTP_PORT',
+    'BREVO_SMTP_LOGIN',
+    'BREVO_SMTP_PASSWORD',
+  ] as const
+  const previous = Object.fromEntries(
+    keys.map((key) => [key, process.env[key]]),
+  )
+
+  try {
+    process.env.AMP_EMAIL_ENABLED = 'true'
+    process.env.BREVO_SENDER_EMAIL = 'sender@example.test'
+    delete process.env.BREVO_SMTP_LOGIN
+    delete process.env.BREVO_SMTP_PASSWORD
+    expect(() => loadServerEnv()).toThrow('Gmail AMP email requires')
+
+    process.env.BREVO_SMTP_LOGIN = 'smtp-user'
+    process.env.BREVO_SMTP_PASSWORD = 'smtp-secret'
+    expect(loadServerEnv()).toMatchObject({
+      AMP_EMAIL_ENABLED: true,
+      BREVO_SMTP_HOST: 'smtp-relay.brevo.com',
+      BREVO_SMTP_PORT: 587,
+    })
+
+    process.env.BREVO_SMTP_PORT = 'not-a-port'
+    expect(() => loadServerEnv()).toThrow('Invalid BREVO_SMTP_PORT')
+  } finally {
+    for (const key of keys) {
+      const value = previous[key]
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+})

@@ -83,10 +83,13 @@ Set `JWT_SECRET` to the generated value. The initializer creates random, product
 | OWNER_EMAIL                                            | Inbox where you will approve admin requests                                                                                                                                                                       |
 | GOOGLE_OAUTH_CLIENT_ID                                 | Web client ID. Add the exact HTTPS origin to [Google authorized JavaScript origins](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Ensure intended users are allowed to sign in. |
 | BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME   | Transactional email credentials and verified sender                                                                                                                                                               |
+| AMP_EMAIL_ENABLED, BREVO_SMTP_HOST, BREVO_SMTP_PORT, BREVO_SMTP_LOGIN, BREVO_SMTP_PASSWORD | Optional Gmail inline owner approvals. Use Brevo SMTP credentials, register the exact sender address with [Google](https://developers.google.com/workspace/gmail/ampemail/register), and set `AMP_EMAIL_ENABLED=true`. Standard HTML review links remain the fallback for other clients. |
 | GEMINI_API_KEY, GEMINI_MODEL, GROQ_API_KEY, GROQ_MODEL | Both providers and exact model IDs available to your accounts                                                                                                                                                     |
 | VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT     | Optional for background push. Generate keys once on your development machine using the [README](../README.md) and use a contact URI such as `mailto:ops@example.org`.                                             |
 
 Compose supplies production mode, the API port and proxy trust. Leave test settings unset. Only use the production Compose file on this host. Do not upload your development .env or expose resolved Compose configuration in logs.
+
+For Gmail inline approval buttons, verify and authenticate the sender with Brevo, obtain its SMTP login/password (these are separate from the Brevo API key), then register that exact sender address with [Google Dynamic Email](https://developers.google.com/workspace/gmail/ampemail/register). Google requires SPF, DKIM and DMARC alignment and a production sample email for registration. Set `AMP_EMAIL_ENABLED=true` and the SMTP settings in `.env.production`; keep the SMTP password server-side. Until this setup is complete, the normal email buttons continue to open the secure confirmation page. Other email clients always use that fallback.
 
 ### Configure automatic deployment once
 

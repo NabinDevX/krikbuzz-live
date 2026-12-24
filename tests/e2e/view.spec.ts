@@ -14,6 +14,8 @@ test('public landing page explains the fan experience', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Follow it. Play along. Talk cricket.' }),
   ).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Get Started' })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Sign In' })).toHaveCount(1)
   await expect(
     page.getByRole('link', { name: 'Get Started' }).first(),
   ).toHaveAttribute('href', '/signup')
@@ -59,6 +61,46 @@ test('administrator request route uses public navigation when signed out', async
   await expect(publicNavigation).toBeVisible()
   await expect(publicNavigation.getByText('Matches')).toHaveCount(0)
   await expect(publicNavigation.getByText('Admin Access')).toHaveCount(0)
+})
+
+test('email approval fallback asks for confirmation before deciding', async ({
+  page,
+}) => {
+  let submittedDecision: string | undefined
+  await page.route('**/api/auth/admin/decision/signed-token', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        json: {
+          status: 'pending',
+          name: 'Owner review applicant',
+          email: 'applicant@example.test',
+        },
+      })
+      return
+    }
+
+    submittedDecision = route.request().postDataJSON().decision
+    await route.fulfill({
+      json: {
+        status: submittedDecision === 'accept' ? 'approved' : 'rejected',
+      },
+    })
+  })
+
+  await page.goto('/admin/decision/signed-token?decision=accept')
+
+  await expect(page.getByText('Owner review applicant')).toBeVisible()
+  await expect(page.getByText('applicant@example.test')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Confirm approval' }),
+  ).toBeVisible()
+  expect(submittedDecision).toBeUndefined()
+
+  await page.getByRole('button', { name: 'Confirm approval' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Request Approved' }),
+  ).toBeVisible()
+  expect(submittedDecision).toBe('accept')
 })
 
 test('protected fan home sends signed-out visitors to sign in', async ({
@@ -127,6 +169,9 @@ test('admin signup selection keeps owner approval workflow', async ({
   await expect(
     page.getByRole('link', { name: 'Request Admin Access' }),
   ).toHaveAttribute('href', '/admin/request')
+  await expect(
+    page.getByRole('link', { name: 'Request Admin Access' }),
+  ).toHaveCount(1)
 })
 
 test('restored navigation waits for the server role before rendering', async ({
@@ -205,15 +250,16 @@ test('open simulated match', async ({ page }) => {
   ).toBe(true)
 })
 
-test('legacy matches route sends signed-out visitors to the landing page', async ({
+test('removed profile and matches aliases show the not-found page', async ({
   page,
 }) => {
-  await page.goto('/matches')
-
-  await expect(page).toHaveURL('/')
-  await expect(
-    page.getByRole('heading', { name: 'Every ball brings fans closer.' }),
-  ).toBeVisible()
+  for (const path of ['/profile', '/matches']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(new RegExp(`${path.replace('/', '\\/')}$`))
+    await expect(
+      page.getByRole('heading', { name: 'Page not found' }),
+    ).toBeVisible()
+  }
 })
 test('fan creates account and signs in again', async ({ page }) => {
   const user = { id: 'fan-test', name: 'Test supporter', role: 'fan' }
@@ -228,7 +274,20 @@ test('fan creates account and signs in again', async ({ page }) => {
     route.fulfill({ json: { user, predictions: [] } }),
   )
   await page.route('**/api/matches', (route) =>
-    route.fulfill({ json: { matches: [] } }),
+    route.fulfill({
+      json: {
+        matches: [
+          {
+            id: 'demo',
+            seq: 0,
+            state: startInnings(),
+            home: 'Coastal XI',
+            away: 'Hill XI',
+            simulated: true,
+          },
+        ],
+      },
+    }),
   )
   await page.route('**/api/matches/demo/leaderboard', (route) =>
     route.fulfill({ json: { leaderboard: [] } }),
@@ -246,15 +305,39 @@ test('fan creates account and signs in again', async ({ page }) => {
   await page.getByRole('button', { name: 'Create account' }).click()
   await signupResponse
   await expect(page).toHaveURL(/\/fan\/?$/)
+  await expect(page.locator('a[href="/matches/demo"]')).toHaveCount(1)
+
+  const isMobile = await page.evaluate(
+    () => window.matchMedia('(max-width: 767px)').matches,
+  )
+  if (isMobile) {
+    await expect(
+      page.getByRole('navigation', { name: 'Fan shortcuts' }).locator('a'),
+    ).toHaveCount(3)
+    await page.getByRole('button', { name: 'Open navigation menu' }).click()
+    const mobileNavigation = page.getByRole('navigation', {
+      name: 'Mobile navigation',
+    })
+    await expect(
+      mobileNavigation.getByRole('link', { name: 'Fan Chat' }),
+    ).toBeVisible()
+    await expect(
+      mobileNavigation.getByRole('link', { name: 'Ask the Match' }),
+    ).toBeVisible()
+    await expect(
+      mobileNavigation.getByRole('link', { name: 'Leaderboard' }),
+    ).toHaveCount(0)
+    await page.getByRole('button', { name: 'Close navigation menu' }).click()
+  }
 
   await page.getByRole('button', { name: 'Open fan profile menu' }).click()
   await page.getByRole('menuitem', { name: 'Logout' }).click()
-  await page.goto('/profile')
+  await page.goto('/account')
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel('Email').fill('fan@example.test')
   await page.locator('input[name="password"]').fill('test-password')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/\/profile$/)
+  await expect(page).toHaveURL(/\/account$/)
 
   await page.goto('/admin')
   await expect(page).toHaveURL(/\/unauthorized$/)
@@ -271,8 +354,57 @@ test('fan creates account and signs in again', async ({ page }) => {
     .getByRole('link', { name: 'Back to Matches' })
     .click()
   await expect(page).toHaveURL(/\/fan\/?$/)
-  await page.goto('/matches')
-  await expect(page).toHaveURL(/\/fan\/?$/)
+})
+
+test('Google-only fans get one account URL and a set-password flow', async ({
+  page,
+}) => {
+  const fanUser = { id: 'google-only-fan', name: 'Google fan', role: 'fan' }
+  await page.addInitScript((user) => {
+    localStorage.setItem(
+      'krikbuzz-live-session',
+      JSON.stringify({
+        state: { ...user, token: 'google-only-session' },
+        version: 0,
+      }),
+    )
+  }, fanUser)
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: {
+        user: fanUser,
+        predictions: [],
+        emailVerified: true,
+        hasPassword: false,
+      },
+    }),
+  )
+  await page.route('**/api/push/config', (route) =>
+    route.fulfill({ json: { publicKey: null } }),
+  )
+
+  await page.goto('/account')
+  await expect(page).toHaveURL(/\/account$/)
+  await expect(
+    page.getByRole('navigation', { name: 'fan navigation' }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('link', { name: 'Set password' }),
+  ).toHaveAttribute('href', '/set-password')
+
+  await page.getByRole('button', { name: 'Open fan profile menu' }).click()
+  await expect(page.getByRole('menuitem', { name: 'My Account' })).toHaveCount(
+    0,
+  )
+  await expect(
+    page.getByRole('menuitem', { name: 'Change Password' }),
+  ).toHaveCount(0)
+  await page.goto('/change-password')
+  await expect(page).toHaveURL(/\/set-password$/)
+  await expect(
+    page.getByRole('heading', { name: 'Set password' }),
+  ).toBeVisible()
+  await expect(page.getByLabel('Current password')).toHaveCount(0)
 })
 
 test('admin signs in to the admin console', async ({ page }) => {
@@ -347,12 +479,16 @@ test('admin signs in to the admin console', async ({ page }) => {
   await expect(adminNavigation.getByText('My Predictions')).toHaveCount(0)
 
   await page.goto('/account')
-  await expect(
-    page.getByRole('heading', { name: 'Administrator account' }),
-  ).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Admin Console' })).toHaveCount(1)
   await expect(
     page.getByRole('heading', { name: 'My Predictions' }),
   ).toHaveCount(0)
+
+  await page.goto('/profile')
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(
+    page.getByRole('heading', { name: 'Page not found' }),
+  ).toBeVisible()
 
   await page.goto('/fan/')
   await expect(page).toHaveURL(/\/unauthorized$/)
@@ -364,6 +500,74 @@ test('admin signs in to the admin console', async ({ page }) => {
   ).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to Admin Dashboard' }).click()
   await expect(page).toHaveURL(/\/admin$/)
+})
+
+test('admin header links scroll to and select their dashboard sections', async ({
+  page,
+}) => {
+  const adminUser = { id: 'anchor-admin', name: 'Anchor Admin', role: 'admin' }
+  await page.addInitScript((user) => {
+    localStorage.setItem(
+      'krikbuzz-live-session',
+      JSON.stringify({
+        state: { ...user, token: 'anchor-admin-token' },
+        version: 0,
+      }),
+    )
+  }, adminUser)
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user: adminUser, predictions: [] } }),
+  )
+  await page.route('**/api/matches', (route) =>
+    route.fulfill({ json: { matches: [] } }),
+  )
+  await page.route('**/api/admin/ai-usage', (route) =>
+    route.fulfill({
+      json: {
+        scope: 'api-process',
+        resetOnRestart: true,
+        requestsPerMinute: { gemini: 30, groq: 30 },
+        providers: {},
+      },
+    }),
+  )
+
+  await page.goto('/admin')
+  await expect(
+    page.getByRole('heading', { name: 'Admin Console' }),
+  ).toBeVisible()
+
+  const isMobile = await page.evaluate(
+    () => window.matchMedia('(max-width: 1023px)').matches,
+  )
+  const menuButton = page.getByRole('button', {
+    name: 'Open navigation menu',
+  })
+  if (isMobile) await menuButton.click()
+  const navigation = page.getByRole('navigation', {
+    name: isMobile ? 'Mobile navigation' : 'admin navigation',
+  })
+  const dashboardLink = navigation.getByRole('link', {
+    name: 'Admin Dashboard',
+  })
+  const simulatorLink = navigation.getByRole('link', {
+    name: 'Simulator Controls',
+  })
+
+  await expect(dashboardLink).toHaveAttribute('aria-current', 'location')
+  await simulatorLink.click()
+  await expect(page).toHaveURL(/#simulator-controls$/)
+  await expect(page.locator('#simulator-controls')).toBeInViewport()
+  if (isMobile) await menuButton.click()
+  const updatedNavigation = page.getByRole('navigation', {
+    name: isMobile ? 'Mobile navigation' : 'admin navigation',
+  })
+  await expect(
+    updatedNavigation.getByRole('link', { name: 'Simulator Controls' }),
+  ).toHaveAttribute('aria-current', 'location')
+  await updatedNavigation.getByRole('link', { name: 'Admin Dashboard' }).click()
+  await expect(page).toHaveURL(/#admin-dashboard$/)
+  await expect(page.locator('#admin-dashboard')).toBeInViewport()
 })
 
 test('public, fan and admin layouts fit supported viewport widths', async ({

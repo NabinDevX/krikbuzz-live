@@ -8,6 +8,7 @@ import {
   resendAdmin,
   resendSignup,
   signup,
+  validateAmpApprovalRequest,
   verifyAdminRequest,
   verifySignup,
 } from '../controllers/auth.controller'
@@ -31,4 +32,8 @@ authRouter.post('/admin/request', requestAdmin)
 authRouter.post('/admin/request/verify', verifyAdminRequest)
 authRouter.post('/admin/request/resend', resendAdmin)
 authRouter.get('/admin/decision/:token', getAdminDecision)
-authRouter.post('/admin/decision/:token', decideAdmin)
+authRouter.post(
+  '/admin/decision/:token',
+  validateAmpApprovalRequest,
+  decideAdmin,
+)

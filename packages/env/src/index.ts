@@ -45,6 +45,14 @@ function parseTestPort(value: string | undefined) {
   return port
 }
 
+function parseSmtpPort(value: string | undefined) {
+  if (value === undefined || value.trim() === '') return 587
+  const port = Number(value)
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error('Invalid BREVO_SMTP_PORT')
+  return port
+}
+
 export function parseSimulatorInterval(value: string | undefined) {
   if (value === undefined || value.trim() === '') return 2500
   const interval = Number(value)
@@ -63,6 +71,7 @@ export interface ServerEnvOptions {
 export function loadServerEnv(options: ServerEnvOptions = {}) {
   const env = process.env
   const nodeEnv = parseNodeEnvironment(env.NODE_ENV)
+  const ampEmailEnabled = parseBoolean(env.AMP_EMAIL_ENABLED)
   if (nodeEnv === 'production' && (options.jwt || options.ai)) {
     if (env.KRIKBUZZ_TEST === '1')
       throw new Error('Test mode is disabled in production')
@@ -115,6 +124,15 @@ export function loadServerEnv(options: ServerEnvOptions = {}) {
     if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL)
       throw new Error('Brevo API key and sender email are required')
   }
+  if (
+    ampEmailEnabled &&
+    (!env.BREVO_SENDER_EMAIL ||
+      !env.BREVO_SMTP_LOGIN ||
+      !env.BREVO_SMTP_PASSWORD)
+  )
+    throw new Error(
+      'Gmail AMP email requires BREVO_SENDER_EMAIL, BREVO_SMTP_LOGIN, and BREVO_SMTP_PASSWORD',
+    )
 
   return {
     NODE_ENV: nodeEnv,
@@ -136,6 +154,11 @@ export function loadServerEnv(options: ServerEnvOptions = {}) {
     BREVO_API_KEY: env.BREVO_API_KEY,
     BREVO_SENDER_EMAIL: env.BREVO_SENDER_EMAIL,
     BREVO_SENDER_NAME: env.BREVO_SENDER_NAME || 'Krikbuzz Live',
+    AMP_EMAIL_ENABLED: ampEmailEnabled,
+    BREVO_SMTP_HOST: env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com',
+    BREVO_SMTP_PORT: parseSmtpPort(env.BREVO_SMTP_PORT),
+    BREVO_SMTP_LOGIN: env.BREVO_SMTP_LOGIN,
+    BREVO_SMTP_PASSWORD: env.BREVO_SMTP_PASSWORD,
     OWNER_EMAIL: env.OWNER_EMAIL,
     GOOGLE_OAUTH_CLIENT_ID: env.GOOGLE_OAUTH_CLIENT_ID,
     GOOGLE_OAUTH_CLIENT_SECRET: env.GOOGLE_OAUTH_CLIENT_SECRET,

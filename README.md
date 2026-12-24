@@ -70,7 +70,7 @@ a plan.
 - Runtime: `NODE_ENV`
 - API/simulator: API port `4000` and local web origin `http://localhost:5173` are fixed in code. The production origin is `https://krikbuzzlive.nabinbera.in`, configured in the API and Caddy. The simulator runs at 2,500 ms. Isolated tests can set `SIMULATOR_ENABLED=false` with `KRIKBUZZ_TEST=1`.
 - Authentication/admin: `JWT_SECRET`, `OWNER_EMAIL`
-- Brevo: `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
+- Brevo: `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`. Optional Gmail inline owner approvals also use `AMP_EMAIL_ENABLED` and the Brevo SMTP settings.
 - Google Identity Services uses `GOOGLE_OAUTH_CLIENT_ID` for a Web application. Add `http://localhost:5173` and your deployed HTTPS origin to the authorized JavaScript origins. The browser retrieves the public ID from `/api/auth/google/config`. This flow uses ID tokens and requires no client secret. [Google setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
 - AI uses `GEMINI_MODEL`, `GEMINI_API_KEY`, `GROQ_MODEL` and `GROQ_API_KEY`. Set all four on the API and worker.
 - Fans can turn on **Profile → Notifications → Wicket alerts** for the live demo, then allow notifications in the browser. The match bell controls the same preference on this browser. Without background push, the live score on Home or the match page can alert fans to new wickets. Replayed balls stay silent.

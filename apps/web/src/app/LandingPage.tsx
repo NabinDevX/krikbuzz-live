@@ -60,7 +60,7 @@ export function LandingPage() {
                 {
                   autoAlpha: 1,
                   y: 0,
-                  duration: 0.55,
+                  duration: 0.35,
                   ease: 'power2.out',
                   scrollTrigger: {
                     trigger: item,
@@ -93,7 +93,7 @@ export function LandingPage() {
               className="space-y-6 lg:col-span-7"
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
             >
               <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-secondary-container">
                 <Radio className="h-4 w-4" aria-hidden="true" />
@@ -111,28 +111,12 @@ export function LandingPage() {
               </div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Link
-                  to="/signup"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-secondary-container px-5 py-3 text-sm font-bold text-on-secondary-fixed transition-colors hover:bg-secondary-fixed-dim"
-                >
-                  Get Started
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
                   to="/matches/demo"
                   className="inline-flex items-center justify-center rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10"
                 >
                   Explore a match
                 </Link>
               </div>
-              <p className="text-sm text-primary-fixed-dim">
-                Already have an account?{' '}
-                <Link
-                  to="/login"
-                  className="font-semibold text-white underline underline-offset-4 hover:text-secondary-container"
-                >
-                  Sign in
-                </Link>
-              </p>
             </motion.div>
 
             <div className="lg:col-span-5">
@@ -300,13 +284,6 @@ export function LandingPage() {
               Create your fan account and join the next match.
             </p>
           </div>
-          <Link
-            to="/signup"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary-container px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-primary"
-          >
-            Get Started
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
         </section>
       </div>
     </MotionConfig>

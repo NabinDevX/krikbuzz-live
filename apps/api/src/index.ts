@@ -10,7 +10,27 @@ import { attach } from './socket'
 
 export const app = express()
 if (serverEnv.TRUST_PROXY) app.set('trust proxy', 1)
-app.use(helmet(), cors({ origin }), express.json({ limit: '8kb' }))
+app.use(helmet())
+app.use(
+  cors((req, callback) => {
+    const isAmpDecisionRequest =
+      /^\/api\/auth\/admin\/decision\/[^/]+$/.test(req.path) &&
+      String(req.query.__amp_source_origin ?? '').toLowerCase() ===
+        serverEnv.BREVO_SENDER_EMAIL?.toLowerCase() &&
+      (req.method === 'OPTIONS' ||
+        (req.is('application/x-www-form-urlencoded') &&
+          (!req.get('AMP-Email-Sender') ||
+            req.get('AMP-Email-Sender')?.trim().toLowerCase() ===
+              serverEnv.BREVO_SENDER_EMAIL?.toLowerCase())))
+    callback(null, {
+      origin: isAmpDecisionRequest ? (req.get('origin') ?? false) : origin,
+    })
+  }),
+)
+app.use(
+  express.json({ limit: '8kb' }),
+  express.urlencoded({ extended: false, limit: '8kb' }),
+)
 app.use('/api', apiRouter)
 app.use(
   (

@@ -6,7 +6,6 @@ import {
   AdminLayout,
   FanLayout,
   GuestOnly,
-  LegacyMatchesRedirect,
   PublicLayout,
   RequireAuthentication,
   RequireRole,
@@ -115,7 +114,6 @@ export default function App() {
         <Route element={<RequireRole role="fan" />}>
           <Route element={<FanLayout />}>
             <Route path="/fan/" element={<HomePage />} />
-            <Route path="/profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
@@ -158,8 +156,6 @@ export default function App() {
           <Route path="/unauthorized" element={<UnauthorizedState />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
-
-        <Route path="/matches" element={<LegacyMatchesRedirect />} />
       </Route>
     </Routes>
   )

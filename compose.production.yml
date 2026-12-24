@@ -100,6 +100,11 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:?required}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:?required}
       BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Krikbuzz Live}
+      AMP_EMAIL_ENABLED: ${AMP_EMAIL_ENABLED:-false}
+      BREVO_SMTP_HOST: ${BREVO_SMTP_HOST:-smtp-relay.brevo.com}
+      BREVO_SMTP_PORT: ${BREVO_SMTP_PORT:-587}
+      BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
+      BREVO_SMTP_PASSWORD: ${BREVO_SMTP_PASSWORD:-}
     healthcheck:
       test:
         [

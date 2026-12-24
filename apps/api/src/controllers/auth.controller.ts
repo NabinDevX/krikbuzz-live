@@ -1,8 +1,9 @@
-import type { Request, Response } from 'express'
+import type { NextFunction, Request, Response } from 'express'
 import * as contract from '@krikbuzz/contracts'
 import { HttpError, sql } from '@krikbuzz/database'
 import { emailProvider, redis, serverEnv } from '../runtime'
 import { limit } from '../services/rate-limit'
+import { createAdminApprovalEmail } from '../services/admin-approval-email'
 import {
   authenticatedUser,
   consumeChallenge,
@@ -185,13 +186,48 @@ export async function verifyAdminRequest(req: Request, res: Response) {
     await sql`insert into administrator_requests(name,normalized_email,password_hash,status,approval_token_hash,expires_at) values(${challenge.name as string},${email},${challenge.passwordHash as string},'pending',${approvalHash},clock_timestamp()+interval '24 hours') on conflict(normalized_email) do update set name=excluded.name,status='pending',password_hash=excluded.password_hash,approval_token_hash=excluded.approval_token_hash,expires_at=excluded.expires_at where administrator_requests.status='rejected' or administrator_requests.status='expired' or administrator_requests.expires_at<=clock_timestamp() returning id`
   if (!request)
     throw new HttpError(409, 'An administrator request already exists')
-  await emailProvider.send({
-    to: owner,
-    subject: 'Administrator request for Krikbuzz Live',
-    html: `<h1>Krikbuzz Live</h1><p>An administrator request is ready for review.</p><p><a href="${serverEnv.WEB_ORIGIN}/admin/decision/${encodeURIComponent(approvalToken)}">Review request</a></p><p>This link expires in 24 hours.</p>`,
-    text: `${challenge.name as string} requested administrator access for ${email}. Review: ${serverEnv.WEB_ORIGIN}/admin/decision/${encodeURIComponent(approvalToken)}.`,
-  })
+  try {
+    const message = createAdminApprovalEmail({
+      name: challenge.name as string,
+      email,
+      token: approvalToken,
+      webOrigin: serverEnv.WEB_ORIGIN,
+      senderEmail: serverEnv.BREVO_SENDER_EMAIL!,
+    })
+    await emailProvider.send({
+      to: owner,
+      subject: 'Administrator request for Krikbuzz Live',
+      ...message,
+    })
+  } catch (error) {
+    await sql`update administrator_requests set status='expired',password_hash='REVOKED',approval_token_hash=null,expires_at=clock_timestamp() where id=${request.id} and status='pending' and approval_token_hash=${approvalHash}`
+    throw error
+  }
   res.status(202).json({ status: 'pending_owner_approval' })
+}
+
+export function validateAmpApprovalRequest(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  if (!req.is('application/x-www-form-urlencoded')) return next()
+  const allowedSender = serverEnv.BREVO_SENDER_EMAIL?.toLowerCase()
+  const requestSender = req.get('AMP-Email-Sender')?.trim().toLowerCase()
+  if (
+    !allowedSender ||
+    (requestSender && requestSender !== allowedSender) ||
+    String(req.query.__amp_source_origin ?? '').toLowerCase() !== allowedSender
+  )
+    return next(new HttpError(403, 'Invalid email approval request'))
+  req.body.confirmed = req.body.confirmed === 'true'
+  res.set('AMP-Email-Allow-Sender', serverEnv.BREVO_SENDER_EMAIL!)
+  res.set('AMP-Access-Control-Allow-Source-Origin', allowedSender)
+  res.set(
+    'Access-Control-Expose-Headers',
+    'AMP-Access-Control-Allow-Source-Origin',
+  )
+  next()
 }
 
 export async function resendAdmin(req: Request, res: Response) {

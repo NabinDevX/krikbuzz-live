@@ -1,10 +1,12 @@
 import { loadServerEnv } from '@krikbuzz/env'
+import { createTransport } from 'nodemailer'
 
 export interface EmailMessage {
   to: string
   subject: string
   html: string
   text: string
+  ampHtml?: string
 }
 
 export interface EmailProvider {
@@ -25,6 +27,37 @@ export function brevoProvider(): EmailProvider {
   return {
     async send(message) {
       const env = loadServerEnv({ brevo: true })
+      if (message.ampHtml && env.AMP_EMAIL_ENABLED) {
+        const transport = createTransport({
+          host: env.BREVO_SMTP_HOST,
+          port: env.BREVO_SMTP_PORT,
+          secure: env.BREVO_SMTP_PORT === 465,
+          auth: {
+            user: env.BREVO_SMTP_LOGIN,
+            pass: env.BREVO_SMTP_PASSWORD,
+          },
+          connectionTimeout: 10000,
+          greetingTimeout: 10000,
+          socketTimeout: 15000,
+        })
+        try {
+          await transport.sendMail({
+            from: {
+              name: env.BREVO_SENDER_NAME,
+              address: env.BREVO_SENDER_EMAIL!,
+            },
+            to: message.to,
+            subject: message.subject,
+            text: message.text,
+            html: message.html,
+            amp: message.ampHtml,
+          })
+        } finally {
+          transport.close()
+        }
+        return
+      }
+
       let lastError: unknown
       for (let attempt = 0; attempt < 3; attempt++) {
         const controller = new AbortController()

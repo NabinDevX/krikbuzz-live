@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import {
   Link,
+  Navigate,
   useLocation,
   useNavigate,
   useSearchParams,
 } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import {
   CheckCircle2,
   Eye,
@@ -31,6 +33,7 @@ import {
   type AuthRedirectState,
 } from '../../lib/auth/redirect'
 import { BrandMark } from '../../components/ui/BrandMark'
+import { ErrorState } from '../../components/ui/StateViews'
 
 import { GoogleSignIn } from './GoogleSignIn'
 
@@ -570,13 +573,15 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           )}
 
           <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-            <Link
-              to="/admin/request"
-              className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"
-            >
-              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              Request administrator access
-            </Link>
+            {!(signup && selectedRole === 'admin') && (
+              <Link
+                to="/admin/request"
+                className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"
+              >
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                Request administrator access
+              </Link>
+            )}
             <Link to="/" className="hover:text-primary">
               Back to Home
             </Link>
@@ -604,6 +609,11 @@ export function PasswordRecoveryPage({
   const [resending, setResending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const accountQuery = useQuery<{ hasPassword: boolean }>({
+    queryKey: ['me', token],
+    queryFn: () => api('me', undefined, token),
+    enabled: mode === 'change' && Boolean(token),
+  })
   const requesting = mode !== 'change' && !sent
   const minLength = role === 'admin' ? 12 : 8
   const title = {
@@ -614,6 +624,29 @@ export function PasswordRecoveryPage({
   }[mode]
   const field =
     'w-full rounded-lg border border-outline-variant bg-white px-3.5 py-2.5 text-sm text-ink'
+
+  if (mode === 'change') {
+    if (accountQuery.isPending)
+      return (
+        <p
+          className="mx-auto my-8 max-w-md text-center text-sm text-ink-muted"
+          role="status"
+        >
+          Checking your account password settings…
+        </p>
+      )
+    if (accountQuery.isError)
+      return (
+        <div className="mx-auto my-8 max-w-md">
+          <ErrorState
+            title="Could not check your password settings"
+            onRetry={() => void accountQuery.refetch()}
+          />
+        </div>
+      )
+    if (!accountQuery.data?.hasPassword)
+      return <Navigate to="/set-password" replace />
+  }
 
   async function handleResend() {
     if (!email.trim()) {
@@ -683,9 +716,13 @@ export function PasswordRecoveryPage({
         <h1 className="font-display text-2xl font-bold text-ink">{title}</h1>
         <p className="text-sm text-ink-muted" role="status">
           {requesting
-            ? 'Enter your account email to request a six-digit verification code.'
+            ? mode === 'set'
+              ? 'Enter the email for your signed-in account to request a password setup code.'
+              : 'Enter your account email to request a six-digit verification code.'
             : sent
-              ? 'If eligible, you’ll receive a code valid for five minutes. For Google-only accounts, sign in with Google first.'
+              ? mode === 'set'
+                ? 'Enter the six-digit code sent to your account email.'
+                : 'If eligible, you’ll receive a code valid for five minutes. For Google-only accounts, sign in with Google first.'
               : 'Saving your new password signs you out on every device.'}
         </p>
       </div>

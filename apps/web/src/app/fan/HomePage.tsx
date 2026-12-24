@@ -325,7 +325,8 @@ export function HomePage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredMatches.map((m) => {
-                const isFeaturedLive = m.id === featuredId && lastBall
+                const isFeaturedMatch = m.id === featuredId
+                const isFeaturedLive = isFeaturedMatch && lastBall
                 const state = isFeaturedLive ? lastBall.state : m.state
                 const seq = isFeaturedLive ? lastBall.seq : m.seq
                 const isComplete =
@@ -342,7 +343,7 @@ export function HomePage() {
                 return (
                   <article
                     key={m.id}
-                    className="match-card match-card-interactive p-5 flex flex-col justify-between gap-4"
+                    className={`match-card ${isFeaturedMatch ? '' : 'match-card-interactive'} p-5 flex flex-col justify-between gap-4`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold tracking-wider uppercase text-ink-muted">
@@ -445,14 +446,23 @@ export function HomePage() {
                       <span className="text-xs font-semibold text-primary tabular-nums">
                         CRR {calcRunRate(state.runs, state.balls)} · Seq #{seq}
                       </span>
-                      <Link
-                        to={`/matches/${encodeURIComponent(m.id)}`}
-                        className="inline-flex items-center gap-0.5 text-xs font-bold text-primary hover:underline"
-                      >
-                        {m.home} vs {m.away}
-                        <span className="sr-only"> — Open scorecard</span>
-                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                      </Link>
+                      {isFeaturedMatch ? (
+                        <span className="text-xs font-semibold text-ink-muted">
+                          Featured match
+                        </span>
+                      ) : (
+                        <Link
+                          to={`/matches/${encodeURIComponent(m.id)}`}
+                          className="inline-flex items-center gap-0.5 text-xs font-bold text-primary hover:underline"
+                        >
+                          {m.home} vs {m.away}
+                          <span className="sr-only"> — Open scorecard</span>
+                          <ChevronRight
+                            className="w-4 h-4"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      )}
                     </div>
                   </article>
                 )

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Bell, KeyRound, LogOut, ShieldCheck, Target, User } from 'lucide-react'
+import { Bell, KeyRound, ShieldCheck, Target, User } from 'lucide-react'
 import { useWicketAlerts } from '../../hooks/useWicketAlerts'
 import { api } from '../../lib/api/client'
 import { session } from '../../lib/auth/session'
@@ -161,7 +161,7 @@ function NotificationSettings() {
 }
 
 export function ProfilePage() {
-  const { token, name, role, signOut } = session()
+  const { token, name, role } = session()
 
   const meQuery = useQuery<{
     hasPassword?: boolean
@@ -221,17 +221,28 @@ export function ProfilePage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link
-            to={
-              meQuery.data?.hasPassword === false
-                ? '/set-password'
-                : '/change-password'
-            }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-white text-xs font-semibold text-primary hover:bg-surface-low"
-          >
-            <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-            Password
-          </Link>
+          {meQuery.data ? (
+            <Link
+              to={
+                meQuery.data.hasPassword ? '/change-password' : '/set-password'
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-white text-xs font-semibold text-primary hover:bg-surface-low"
+            >
+              <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+              {meQuery.data.hasPassword ? 'Change password' : 'Set password'}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-white text-xs font-semibold text-primary disabled:opacity-60"
+            >
+              <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+              {meQuery.isError
+                ? 'Password settings unavailable'
+                : 'Loading account…'}
+            </button>
+          )}
           {role === 'admin' && (
             <Link
               to="/admin"
@@ -241,35 +252,18 @@ export function ProfilePage() {
               Admin Console
             </Link>
           )}
-          <button
-            type="button"
-            onClick={signOut}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-error/30 text-xs font-semibold text-error hover:bg-error-container/30 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            Sign Out
-          </button>
         </div>
       </section>
 
       {role === 'admin' ? (
-        <section className="match-card flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-display text-lg font-bold text-ink">
-              Administrator account
-            </h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              Your administrator access is governed by the project owner
-              approval process.
-            </p>
-          </div>
-          <Link
-            to="/admin"
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary-container px-4 py-2.5 text-xs font-semibold text-white hover:bg-primary"
-          >
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            Admin Console
-          </Link>
+        <section className="match-card p-6">
+          <h2 className="font-display text-lg font-bold text-ink">
+            Administrator account
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Your administrator access is governed by the project owner approval
+            process.
+          </p>
         </section>
       ) : (
         <>
@@ -327,12 +321,14 @@ export function ProfilePage() {
                 My Predictions
               </h2>
             </div>
-            <Link
-              to="/matches/demo/predictions"
-              className="text-xs font-semibold text-primary hover:underline"
-            >
-              Predict next over →
-            </Link>
+            {predictions.length > 0 && (
+              <Link
+                to="/matches/demo/predictions"
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Predict next over →
+              </Link>
+            )}
           </div>
 
           {meQuery.isPending ? (

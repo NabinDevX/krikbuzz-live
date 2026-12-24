@@ -18,7 +18,11 @@ export function SmoothScroll() {
         if (!active) return
 
         gsap.registerPlugin(ScrollTrigger)
-        const lenis = new Lenis({ autoRaf: false, anchors: true })
+        const lenis = new Lenis({
+          autoRaf: false,
+          anchors: true,
+          lerp: 0.12,
+        })
         lenis.on('scroll', ScrollTrigger.update)
         const tick = (time: number) => lenis.raf(time * 1000)
         gsap.ticker.add(tick)
