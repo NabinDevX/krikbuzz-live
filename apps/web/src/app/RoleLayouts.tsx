@@ -3,7 +3,6 @@ import {
   BarChart3,
   LogOut,
   Menu,
-  Play,
   Radio,
   ShieldCheck,
   Target,
@@ -42,12 +41,6 @@ const adminNavigation: NavigationItem[] = [
     label: 'Admin Dashboard',
     to: '#admin-dashboard',
     icon: ShieldCheck,
-    anchor: true,
-  },
-  {
-    label: 'Simulator Controls',
-    to: '#simulator-controls',
-    icon: Play,
     anchor: true,
   },
 ]

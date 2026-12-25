@@ -321,7 +321,28 @@ test('fan match page keeps feature tabs inside the match and pauses when hidden'
   let connections = 0
   await page.routeWebSocket(/\/ws\?/, (socket) => {
     connections += 1
-    socket.send(JSON.stringify({ type: 'caught_up', seq: 0 }))
+    if (connections === 1) {
+      socket.send(JSON.stringify({ type: 'caught_up', seq: 0 }))
+      return
+    }
+    const state = deliver(startInnings(), 'single').state
+    socket.send(
+      JSON.stringify({
+        type: 'ball',
+        matchId: 'demo',
+        seq: 1,
+        innings: 1,
+        over: 0,
+        runs: 1,
+        outcome: 'single',
+        isLegal: true,
+        isWicket: false,
+        striker: 0,
+        score: { runs: 1, wickets: 0, overs: '0.1' },
+        state,
+      }),
+    )
+    socket.send(JSON.stringify({ type: 'caught_up', seq: 1 }))
   })
 
   await page.goto('/matches/demo')
@@ -365,6 +386,7 @@ test('fan match page keeps feature tabs inside the match and pauses when hidden'
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await expect.poll(() => connections).toBe(2)
+  await expect(page.getByText('1/0', { exact: true })).toBeVisible()
   await expect(page.getByText('SIMULATED · Connected')).toBeVisible()
 })
 
@@ -750,7 +772,7 @@ test('admin signs in to the admin console', async ({ page }) => {
   await expect(page).toHaveURL(/\/admin$/)
 })
 
-test('admin header links scroll to and select their dashboard sections', async ({
+test('admin header omits simulator shortcut and dashboard refreshes after inactivity', async ({
   page,
 }) => {
   const adminUser = { id: 'anchor-admin', name: 'Anchor Admin', role: 'admin' }
@@ -766,9 +788,25 @@ test('admin header links scroll to and select their dashboard sections', async (
   await page.route('**/api/me', (route) =>
     route.fulfill({ json: { user: adminUser, predictions: [] } }),
   )
-  await page.route('**/api/matches', (route) =>
-    route.fulfill({ json: { matches: [] } }),
-  )
+  let matchSeq = 1
+  let matchRequests = 0
+  await page.route('**/api/matches', (route) => {
+    matchRequests += 1
+    return route.fulfill({
+      json: {
+        matches: [
+          {
+            id: 'demo',
+            seq: matchSeq,
+            state: { ...startInnings(), runs: matchSeq },
+            home: 'Coastal XI',
+            away: 'Hill XI',
+            simulated: true,
+          },
+        ],
+      },
+    })
+  })
   await page.route('**/api/admin/ai-usage', (route) =>
     route.fulfill({
       json: {
@@ -798,24 +836,45 @@ test('admin header links scroll to and select their dashboard sections', async (
   const dashboardLink = navigation.getByRole('link', {
     name: 'Admin Dashboard',
   })
-  const simulatorLink = navigation.getByRole('link', {
-    name: 'Simulator Controls',
-  })
-
+  await expect(
+    navigation.getByRole('link', { name: 'Simulator Controls' }),
+  ).toHaveCount(0)
   await expect(dashboardLink).toHaveAttribute('aria-current', 'location')
-  await simulatorLink.click()
-  await expect(page).toHaveURL(/#simulator-controls$/)
+  await page.locator('#simulator-controls').scrollIntoViewIfNeeded()
   await expect(page.locator('#simulator-controls')).toBeInViewport()
-  if (isMobile) await menuButton.click()
+  await expect(
+    page.getByRole('button', { name: 'Simulate Delivery' }),
+  ).toBeVisible()
+
   const updatedNavigation = page.getByRole('navigation', {
     name: isMobile ? 'Mobile navigation' : 'admin navigation',
   })
-  await expect(
-    updatedNavigation.getByRole('link', { name: 'Simulator Controls' }),
-  ).toHaveAttribute('aria-current', 'location')
   await updatedNavigation.getByRole('link', { name: 'Admin Dashboard' }).click()
   await expect(page).toHaveURL(/#admin-dashboard$/)
   await expect(page.locator('#admin-dashboard')).toBeInViewport()
+
+  await expect(page.getByText('1/0', { exact: true })).toBeVisible()
+  const initialMatchRequests = matchRequests
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(5200)
+  expect(matchRequests).toBe(initialMatchRequests)
+
+  matchSeq = 2
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.getByText('2/0', { exact: true })).toBeVisible()
+  await expect.poll(() => matchRequests).toBe(initialMatchRequests + 1)
 })
 
 test('public, fan and admin layouts fit supported viewport widths', async ({

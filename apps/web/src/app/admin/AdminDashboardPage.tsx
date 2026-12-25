@@ -46,12 +46,16 @@ export function AdminDashboardPage() {
     queryKey: ['matches'],
     queryFn: () => api('matches'),
     refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always',
     enabled: role === 'admin',
   })
   const aiUsageQuery = useQuery<AIUsage>({
     queryKey: ['admin-ai-usage'],
     queryFn: () => api('admin/ai-usage', undefined, token),
     refetchInterval: 30000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always',
     enabled: role === 'admin',
   })
 
