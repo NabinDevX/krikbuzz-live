@@ -85,7 +85,10 @@ Gemini is configured as the primary provider and Groq as fallback by default.
 Provider calls use Redis-backed, provider-specific request limits, bounded
 timeouts, exponential backoff with jitter, and per-process circuit breakers.
 Failover is attempted for timeouts, provider rate limits, network unavailability,
-and 5xx responses; other provider errors are returned without fallback.
+5xx responses, and provider-specific request rejections such as invalid
+credentials or unavailable models. If every configured provider fails, the API
+returns an unavailable response; check API logs and the admin usage endpoint for
+per-provider failure counts.
 Commentary jobs are durable in PostgreSQL and notified/recovered through Redis
 Streams. One committed ball gets one shared AI commentary annotation; provider
 failure retries the job and never substitutes deterministic text. Chat

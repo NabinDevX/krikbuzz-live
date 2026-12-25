@@ -36,7 +36,7 @@ export function createAdminApprovalEmail({
   const apiUrl = `${webOrigin}/api/auth/admin/decision/${encodedToken}`
   const logoUrl = `${webOrigin}/favicon.png`
   const buttonStyle =
-    'display:inline-block;padding:13px 20px;border-radius:8px;font-weight:700;text-decoration:none;text-align:center'
+    'display:inline-block;margin:0 12px 8px 0;padding:13px 20px;border-radius:8px;font-weight:700;text-decoration:none;text-align:center'
   const fallbackButton = (decision: 'accept' | 'reject', label: string) =>
     `<a href="${reviewUrl}?decision=${decision}" style="${buttonStyle};${decision === 'accept' ? 'background:#0f3d2e;color:#fff' : 'border:1px solid #ba1a1a;color:#ba1a1a'}">${label}</a>`
   const ampForm = (decision: 'accept' | 'reject', label: string) => `
@@ -82,8 +82,9 @@ export function createAdminApprovalEmail({
       h1{font-size:22px;margin:0 0 8px}
       .brand{font-size:20px;font-weight:700;color:#0f3d2e}
       .applicant{padding:16px;background:#f2f4f2;border-radius:12px;margin:18px 0}
-      .buttons{display:flex;gap:12px;margin-top:20px}
+      .buttons{display:flex;margin-top:20px}
       .buttons form{flex:1}
+      .buttons form:first-child{margin-right:12px}
       button{width:100%;padding:13px 12px;border:0;border-radius:8px;font-size:14px;font-weight:700}
       button.approve{background:#0f3d2e;color:#fff}
       button.reject{background:#fff;color:#ba1a1a;border:1px solid #ba1a1a}

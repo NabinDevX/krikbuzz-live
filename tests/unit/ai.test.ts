@@ -208,7 +208,7 @@ test('circuit breakers skip a provider after repeated transient failures', async
   expect(fallbackCalls).toBe(2)
 })
 
-test('non-transient provider errors do not fall back', async () => {
+test('provider credential and model errors fall back to the other provider', async () => {
   let fallbackCalls = 0
   const router = createProviderRouter(
     [
@@ -229,10 +229,15 @@ test('non-transient provider errors do not fall back', async () => {
     { retries: 0 },
   )
 
-  await expect(
-    router.generate('instruction', {}, new AbortController().signal),
-  ).rejects.toMatchObject({ status: 401 })
-  expect(fallbackCalls).toBe(0)
+  const result = await router.generate(
+    'instruction',
+    {},
+    new AbortController().signal,
+  )
+  expect(typeof result).not.toBe('string')
+  if (typeof result === 'string') throw new Error('Expected provider metadata')
+  expect(result.provider).toBe('groq')
+  expect(fallbackCalls).toBe(1)
 })
 
 test('provider token usage is counted without returning credential data', async () => {
@@ -289,12 +294,41 @@ test('commentary batching returns exactly one provider-generated result per even
   ).rejects.toThrow('does not match')
 })
 
-test('Q&A accepts an intent and discards invented response text', async () => {
-  const classified = await classifyQuestion('Who is the top scorer?', {
+test('known match questions and unrelated prompts avoid external AI', async () => {
+  let providerCalls = 0
+  const provider: Provider = {
+    name: 'gemini',
     async generate() {
-      return '{"intent":"top","entity":null,"answer":"Fake 999"}'
+      providerCalls += 1
+      throw new Error('Provider should not be called')
     },
-  })
+  }
+
+  for (const [question, intent] of [
+    ['What is the current score?', 'score'],
+    ['Who is the top scorer?', 'top'],
+    ['What is the current run rate?', 'rate'],
+    ['What happened in the last 6 balls?', 'recent'],
+    ['Hey', 'unknown'],
+  ] as const) {
+    const classified = await classifyQuestion(question, provider)
+    expect(classified).toMatchObject({
+      value: { intent, entity: null },
+      provider: 'local-rules',
+    })
+  }
+  expect(providerCalls).toBe(0)
+})
+
+test('Q&A accepts an intent and discards invented response text', async () => {
+  const classified = await classifyQuestion(
+    'Which player might influence this match?',
+    {
+      async generate() {
+        return '{"intent":"top","entity":null,"answer":"Fake 999"}'
+      },
+    },
+  )
   expect(classified.value).toEqual({ intent: 'top', entity: null })
 })
 test('summary selects exactly three recorded highlights', async () => {

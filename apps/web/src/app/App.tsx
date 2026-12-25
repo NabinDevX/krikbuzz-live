@@ -8,6 +8,7 @@ import {
   GuestOnly,
   PublicLayout,
   RequireAuthentication,
+  RequireFanMatchTab,
   RequireRole,
   RoleAwareLayout,
 } from './RoleLayouts'
@@ -145,16 +146,18 @@ export default function App() {
           </Route>
         </Route>
 
-        <Route element={<RoleAwareLayout />}>
-          <Route path="/matches/:id" element={<MatchCentrePage />} />
-          <Route path="/matches/:id/:tab" element={<MatchCentrePage />} />
-          <Route path="/admin/request" element={<AdminRequestPage />} />
-          <Route
-            path="/admin/decision/:token"
-            element={<OwnerDecisionPage />}
-          />
-          <Route path="/unauthorized" element={<UnauthorizedState />} />
-          <Route path="*" element={<NotFoundPage />} />
+        <Route element={<RequireFanMatchTab />}>
+          <Route element={<RoleAwareLayout />}>
+            <Route path="/matches/:id" element={<MatchCentrePage />} />
+            <Route path="/matches/:id/:tab" element={<MatchCentrePage />} />
+            <Route path="/admin/request" element={<AdminRequestPage />} />
+            <Route
+              path="/admin/decision/:token"
+              element={<OwnerDecisionPage />}
+            />
+            <Route path="/unauthorized" element={<UnauthorizedState />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Route>
       </Route>
     </Routes>

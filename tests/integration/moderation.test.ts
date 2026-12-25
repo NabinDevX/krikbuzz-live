@@ -47,7 +47,16 @@ test('mocked moderation accepts, rejects and fails closed before persistence', a
       body: JSON.stringify(body),
     })
   }
-  expect((await post('/chat', { text: 'Great shot!' })).status).toBe(201)
+  const sent = await post('/chat', { text: 'Great shot!' })
+  expect(sent.status).toBe(201)
+  const message = await sent.json()
+  expect(message).toMatchObject({ type: 'chat', text: 'Great shot!' })
+  const history = await (await fetch(base + '/chat')).json()
+  expect(history.messages[0]).toMatchObject({
+    id: message.id,
+    text: message.text,
+    name: message.name,
+  })
   expect((await post('/chat', { text: 'Reject me' })).status).toBe(422)
   fail = true
   expect((await post('/chat', { text: 'Great shot!' })).status).toBe(503)

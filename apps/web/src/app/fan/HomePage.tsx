@@ -27,7 +27,6 @@ import {
   EmptyState,
   ErrorState,
   MatchCardSkeleton,
-  OfflineBanner,
 } from '../../components/ui/StateViews'
 import { queryClient } from '../Providers'
 
@@ -82,7 +81,9 @@ export function HomePage() {
   const projectedScore = featuredState
     ? calcProjectedScore(featuredState)
     : null
-  const recentBalls = feed.balls.slice(-6)
+  const feedIsCurrent =
+    feed.status === 'Connected' && (!featured || feed.lastSeq >= featured.seq)
+  const recentBalls = feedIsCurrent ? feed.balls.slice(-6) : []
   const recentRuns = recentBalls.reduce((sum, b) => sum + b.runs, 0)
   const recentWickets = recentBalls.filter((b) => b.isWicket).length
 
@@ -104,21 +105,6 @@ export function HomePage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      {(feed.status === 'Offline' || feed.status === 'Reconnecting') && (
-        <OfflineBanner
-          lastSeq={feed.lastSeq}
-          matchLabel={
-            featured ? `${featured.home} vs ${featured.away}` : undefined
-          }
-          scoreLabel={
-            featuredState
-              ? `${featuredRuns}/${featuredWickets} (${featuredOvers} ov)`
-              : undefined
-          }
-          onReconnect={feed.reconnect}
-        />
-      )}
-
       {/* Featured Live Match Hero Card */}
       <section aria-labelledby="featured-match-heading" className="on-dark">
         <div className="rounded-2xl bg-primary-container text-white overflow-hidden border border-primary-container shadow-sm">
@@ -213,7 +199,7 @@ export function HomePage() {
               <div className="w-full lg:w-auto bg-white/10 border border-white/15 rounded-xl p-4">
                 <div className="flex items-center justify-between gap-4 mb-3">
                   <span className="text-[11px] font-bold tracking-wider uppercase text-primary-fixed-dim">
-                    Recent {recentBalls.length || 6} Balls
+                    Recent Deliveries
                   </span>
                   <span className="text-[11px] font-bold tracking-wider uppercase text-secondary-fixed-dim tabular-nums">
                     {recentBalls.length

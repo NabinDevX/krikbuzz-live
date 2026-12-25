@@ -352,7 +352,6 @@ export function createProviderRouter(
           if (providerWasRateLimited)
             circuits.get(provider.name!)!.probeInFlight = false
           else failCircuit(provider, lastError)
-          if (!lastError.retryable) throw lastError
         }
       }
 

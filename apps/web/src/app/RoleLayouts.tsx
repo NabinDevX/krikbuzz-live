@@ -10,7 +10,14 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Outlet,
+  useLocation,
+  useParams,
+} from 'react-router-dom'
 import { SessionExpiredBanner } from '../components/ui/StateViews'
 import { BrandMark } from '../components/ui/BrandMark'
 import { session } from '../lib/auth/session'
@@ -420,6 +427,15 @@ export function RequireRole({ role }: { role: 'fan' | 'admin' }) {
     return <Navigate to="/unauthorized" replace />
   }
   return <Outlet />
+}
+
+export function RequireFanMatchTab() {
+  const { tab } = useParams()
+
+  if (!['predictions', 'leaderboard', 'chat'].includes(tab ?? '')) {
+    return <Outlet />
+  }
+  return <RequireRole role="fan" />
 }
 
 export function RequireAuthentication() {

@@ -26,12 +26,17 @@ process.env.API_PORT = '0'
 process.env.VAPID_PUBLIC_KEY = 'test-public'
 process.env.VAPID_PRIVATE_KEY = 'test-private'
 process.env.VAPID_SUBJECT = 'mailto:test@example.com'
+process.env.OWNER_EMAIL = 'owner@example.test'
+process.env.BREVO_SENDER_EMAIL = 'krikbuzz@example.test'
 const { sendWicketAlerts } = await import('../../apps/worker/src/push')
 const { server, shutdown } = await import('../../apps/api/src/index')
 const { emailProvider } = await import('../../apps/api/src/runtime')
 let otp = ''
+const sentEmails: { subject: string; html: string; text: string }[] = []
 emailProvider.send = async (msg) => {
-  otp = msg.text.match(/\d{6}/)![0]!
+  sentEmails.push({ subject: msg.subject, html: msg.html, text: msg.text })
+  if (msg.subject === 'Your Krikbuzz Live verification code')
+    otp = msg.text.match(/\b\d{6}\b/)![0]!
 }
 afterAll(shutdown)
 if (!server.listening)
@@ -102,6 +107,50 @@ test('optional OTP and pre-registration OTP both verify the correct account', as
       )[0]!.email_verified,
     ).toBe(true)
   }
+})
+test('a rejected administrator can reapply with the same email', async () => {
+  const email = crypto.randomUUID() + '@example.com'
+  const credentials = {
+    name: 'Test admin',
+    email,
+    password: crypto.randomUUID(),
+  }
+
+  expect((await post('auth/admin/request', credentials)).status).toBe(202)
+  expect((await post('auth/admin/request/verify', { email, otp })).status).toBe(
+    202,
+  )
+
+  const initialApproval = sentEmails.at(-1)!
+  const token = initialApproval.html.match(
+    /\/admin\/decision\/([a-f0-9]+)/,
+  )?.[1]
+  if (!token) throw Error('Expected owner approval token in email')
+  expect(
+    (
+      await post(`auth/admin/decision/${token}`, {
+        decision: 'reject',
+        confirmed: true,
+      })
+    ).status,
+  ).toBe(200)
+
+  const rejection = sentEmails.at(-1)!
+  expect(rejection.html).toContain('/admin/request')
+  expect(rejection.text).toContain('same email address')
+
+  expect((await post('auth/admin/request', credentials)).status).toBe(202)
+  expect((await post('auth/admin/request/verify', { email, otp })).status).toBe(
+    202,
+  )
+  expect(
+    (
+      await sql`select status from administrator_requests where normalized_email=${email}`
+    )[0]!.status,
+  ).toBe('pending')
+  expect(
+    (await sql`select id from users where normalized_email=${email}`).length,
+  ).toBe(0)
 })
 test('a wicket queues a notification only for its subscribed match', async () => {
   const id = 'push-' + crypto.randomUUID()

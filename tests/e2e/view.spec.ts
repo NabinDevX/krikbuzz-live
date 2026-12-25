@@ -149,6 +149,117 @@ test('protected fan home sends signed-out visitors to sign in', async ({
   ).toBeVisible()
 })
 
+test('protected routes require authentication on direct navigation', async ({
+  page,
+}) => {
+  const protectedPaths = [
+    '/fan/',
+    '/admin',
+    '/account',
+    '/set-password',
+    '/change-password',
+    '/matches/demo/predictions',
+    '/matches/demo/leaderboard',
+    '/matches/demo/chat',
+  ]
+  for (const path of protectedPaths) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/login$/)
+  }
+})
+
+test('fan-only match routes reject admins', async ({ page }) => {
+  const admin = { id: 'route-guard-admin', name: 'Route Guard', role: 'admin' }
+  await page.addInitScript((user) => {
+    localStorage.setItem(
+      'krikbuzz-live-session',
+      JSON.stringify({
+        state: { ...user, token: 'route-guard-token' },
+        version: 0,
+      }),
+    )
+  }, admin)
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user: admin, predictions: [] } }),
+  )
+
+  for (const tab of ['predictions', 'leaderboard', 'chat']) {
+    await page.goto(`/matches/demo/${tab}`)
+    await expect(page).toHaveURL(/\/unauthorized$/)
+  }
+})
+
+test('fan home hides stale cached deliveries while reconnecting', async ({
+  page,
+}) => {
+  const user = { id: 'cached-home-fan', name: 'Cached fan', role: 'fan' }
+  const cachedState = deliver(startInnings(), 'four').state
+  await page.addInitScript(
+    ({ user, cachedState }) => {
+      localStorage.setItem(
+        'krikbuzz-live-session',
+        JSON.stringify({
+          state: { ...user, token: 'cached-home-token' },
+          version: 0,
+        }),
+      )
+      localStorage.setItem(
+        'krikbuzz-offline-balls:demo',
+        JSON.stringify([
+          {
+            type: 'ball',
+            matchId: 'demo',
+            seq: 5,
+            innings: 1,
+            over: 0,
+            runs: 4,
+            outcome: 'four',
+            isLegal: true,
+            isWicket: false,
+            striker: 0,
+            score: { runs: 4, wickets: 0, overs: '0.1' },
+            state: cachedState,
+          },
+        ]),
+      )
+    },
+    { user, cachedState },
+  )
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user, predictions: [] } }),
+  )
+  await page.route('**/api/matches', (route) =>
+    route.fulfill({
+      json: {
+        matches: [
+          {
+            id: 'demo',
+            seq: 12,
+            state: { ...startInnings(), runs: 10, balls: 4 },
+            home: 'Coastal XI',
+            away: 'Hill XI',
+            simulated: true,
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/matches/demo/leaderboard', (route) =>
+    route.fulfill({ json: { leaderboard: [] } }),
+  )
+  await page.routeWebSocket(/\/ws\?/, () => {})
+
+  await page.goto('/fan/')
+  await expect(
+    page.getByRole('heading', { name: 'Coastal XI vs Hill XI' }),
+  ).toBeVisible()
+  await expect(page.getByText(/Reconnecting/).first()).toBeVisible()
+  await expect(page.getByText(/Showing saved snapshot/)).toHaveCount(0)
+  await expect(page.getByText('Cached', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Recent Deliveries')).toBeVisible()
+  await expect(page.getByText('Awaiting feed')).toBeVisible()
+})
+
 test('authentication role selector defaults to fan and preserves server role', async ({
   page,
 }) => {
@@ -519,7 +630,7 @@ test('chat and Ask Match submit to their scoped API endpoints', async ({
   await expect(page.getByText('score: 0/0')).toBeVisible()
   await page
     .getByLabel('Ask a question about this match')
-    .fill('Who is the top scorer?')
+    .fill('What will happen next in this match?')
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
   await expect(
     page.getByRole('alert').filter({ hasText: /server-side AI providers/ }),
@@ -568,6 +679,15 @@ test('fan creates account and signs in again', async ({ page }) => {
   await page.route('**/api/matches/demo/leaderboard', (route) =>
     route.fulfill({ json: { leaderboard: [] } }),
   )
+  await page.route('**/api/matches/demo/commentary', (route) =>
+    route.fulfill({ json: { annotations: [] } }),
+  )
+  await page.route('**/api/matches/demo/chat', (route) =>
+    route.fulfill({ json: { messages: [] } }),
+  )
+  await page.routeWebSocket(/\/ws\?/, (socket) => {
+    socket.send(JSON.stringify({ type: 'caught_up', seq: 0 }))
+  })
 
   await page.goto('/signup')
   await page.getByLabel('Full name', { exact: true }).fill('Test supporter')
@@ -595,12 +715,26 @@ test('fan creates account and signs in again', async ({ page }) => {
     ).toBeHidden()
   }
 
+  await page.locator('a[href="/matches/demo"]').click()
+  await expect(page).toHaveURL(/\/matches\/demo$/)
+  await page
+    .getByRole('navigation', { name: 'Match sections' })
+    .getByRole('link', { name: 'Fan Chat' })
+    .click()
+  await expect(page).toHaveURL(/\/matches\/demo\/chat$/)
+  await expect(page.getByLabel('Chat message')).toBeVisible()
+  await page.getByRole('link', { name: 'All Matches' }).click()
+  await expect(page).toHaveURL(/\/fan\/?$/)
+
   await page.getByRole('button', { name: 'Open fan profile menu' }).click()
   await page.getByRole('menuitem', { name: 'Logout' }).click()
   await expect(page).toHaveURL('/')
   await expect(
     page.getByRole('heading', { name: 'Every ball brings fans closer.' }),
   ).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/login$/)
 
   await page.goto('/account')
   await expect(page).toHaveURL(/\/login$/)

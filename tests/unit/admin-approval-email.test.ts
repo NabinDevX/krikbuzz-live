@@ -13,6 +13,7 @@ test('owner approval email has safe applicant details, inline AMP actions, and a
   expect(message.html).toContain('&lt;Applicant &amp; Co&gt;')
   expect(message.html).toContain('applicant@example.com')
   expect(message.html).toContain('/favicon.png')
+  expect(message.html).toContain('margin:0 12px 8px 0')
   expect(message.html).toContain('?decision=accept')
   expect(message.html).toContain('?decision=reject')
   expect(message.ampHtml).toContain('<html ⚡4email')
@@ -22,4 +23,7 @@ test('owner approval email has safe applicant details, inline AMP actions, and a
   expect(message.ampHtml).toContain('Sent by krikbuzz.live@nabinbera.in.')
   expect(message.ampHtml).toContain('name="decision" value="accept"')
   expect(message.ampHtml).toContain('name="decision" value="reject"')
+  expect(message.ampHtml).toContain(
+    '.buttons form:first-child{margin-right:12px}',
+  )
 })

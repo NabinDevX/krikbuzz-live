@@ -297,11 +297,15 @@ export async function decideAdmin(req: Request, res: Response) {
       text: 'Your Krikbuzz Live administrator access request was approved. You can now sign in.',
     })
   } else {
+    const requestUrl = new URL(
+      '/admin/request',
+      serverEnv.WEB_ORIGIN,
+    ).toString()
     await emailProvider.send({
       to: recipient,
       subject: 'Administrator access request update',
-      html: '<h1>Krikbuzz Live</h1><p>Your administrator access request was rejected.</p>',
-      text: 'Your Krikbuzz Live administrator access request was rejected.',
+      html: `<h1>Krikbuzz Live</h1><p>Your administrator access request was rejected.</p><p>If you still need access, you can submit a new request with the same email address.</p><p><a href="${requestUrl}">Request administrator access again</a></p>`,
+      text: `Your Krikbuzz Live administrator access request was rejected.\n\nIf you still need access, submit a new request with the same email address: ${requestUrl}`,
     })
   }
   res.json({ status: decision === 'accept' ? 'approved' : 'rejected' })
