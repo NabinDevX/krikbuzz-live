@@ -255,40 +255,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
 
         {/* Right Form Panel */}
         <div className="lg:col-span-7 bg-white p-6 sm:p-8 lg:p-10 space-y-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="lg:hidden">
-              <BrandMark compact />
-            </div>
-            <div
-              role="tablist"
-              aria-label="Authentication mode"
-              className="grid grid-cols-2 p-1 rounded-lg bg-surface-container border border-border-subtle w-full sm:w-auto sm:min-w-65"
-            >
-              <Link
-                to={`/login${selectedRole === 'admin' ? '?intent=admin' : ''}`}
-                role="tab"
-                aria-selected={!signup}
-                className={`text-center px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all ${
-                  !signup
-                    ? 'bg-white text-primary shadow-sm'
-                    : 'text-ink-muted hover:text-primary'
-                }`}
-              >
-                Sign In
-              </Link>
-              <Link
-                to={`/signup${selectedRole === 'admin' ? '?intent=admin' : ''}`}
-                role="tab"
-                aria-selected={signup}
-                className={`text-center px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all ${
-                  signup
-                    ? 'bg-white text-primary shadow-sm'
-                    : 'text-ink-muted hover:text-primary'
-                }`}
-              >
-                Create Account
-              </Link>
-            </div>
+          <div className="lg:hidden">
+            <BrandMark compact />
           </div>
 
           <div
@@ -533,6 +501,30 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
               </form>
             </div>
           )}
+
+          <p className="text-center text-sm text-ink-muted">
+            {signup ? (
+              <>
+                Already have an account?{' '}
+                <Link
+                  to={`/login${selectedRole === 'admin' ? '?intent=admin' : ''}`}
+                  className="font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700"
+                >
+                  Sign in
+                </Link>
+              </>
+            ) : (
+              <>
+                Don&apos;t have an account?{' '}
+                <Link
+                  to={`/signup${selectedRole === 'admin' ? '?intent=admin' : ''}`}
+                  className="font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700"
+                >
+                  Create one
+                </Link>
+              </>
+            )}
+          </p>
 
           {location.state?.passwordSaved && (
             <div

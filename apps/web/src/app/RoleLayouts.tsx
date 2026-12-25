@@ -76,6 +76,8 @@ function AppHeader({
   const location = useLocation()
   const [activeHash, setActiveHash] = useState(location.hash)
   const isPublic = variant === 'public'
+  const isAuthPage =
+    location.pathname === '/login' || location.pathname === '/signup'
   const isFanAccountPage = variant === 'fan' && location.pathname === '/account'
   const visibleNavigation = isFanAccountPage ? [] : navigation
   const mobileNavigation =
@@ -197,20 +199,22 @@ function AppHeader({
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {isPublic ? (
-            <>
-              <Link
-                to="/login"
-                className="whitespace-nowrap rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-primary transition-colors hover:bg-surface-low sm:px-4 sm:text-sm"
-              >
-                Sign In
-              </Link>
-              <Link
-                to="/signup"
-                className="whitespace-nowrap rounded-lg bg-primary-container px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary sm:px-4 sm:text-sm"
-              >
-                Get Started
-              </Link>
-            </>
+            !isAuthPage && (
+              <>
+                <Link
+                  to="/login"
+                  className="whitespace-nowrap rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-primary transition-colors hover:bg-surface-low sm:px-4 sm:text-sm"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/signup"
+                  className="whitespace-nowrap rounded-lg bg-primary-container px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary sm:px-4 sm:text-sm"
+                >
+                  Get Started
+                </Link>
+              </>
+            )
           ) : (
             <div className="relative">
               <button

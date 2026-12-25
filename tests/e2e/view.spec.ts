@@ -37,6 +37,32 @@ test('public landing page explains the fan experience', async ({ page }) => {
   ).toHaveAttribute('href', '/login')
 })
 
+test('auth pages switch modes below the form without header duplicates', async ({
+  page,
+}) => {
+  await page.goto('/login')
+
+  const header = page.getByRole('banner')
+  await expect(header.getByRole('link', { name: 'Sign In' })).toHaveCount(0)
+  await expect(header.getByRole('link', { name: 'Get Started' })).toHaveCount(0)
+  await expect(
+    page.getByRole('group', { name: 'Choose account type' }),
+  ).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Create one' })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Sign in', exact: true }),
+  ).toBeVisible()
+
+  await page.getByRole('link', { name: 'Create one' }).click()
+  await expect(page).toHaveURL(/\/signup$/)
+  await expect(
+    page.getByRole('link', { name: 'Sign in', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Create account', exact: true }),
+  ).toBeVisible()
+})
+
 test('administrator request route uses public navigation when signed out', async ({
   page,
 }) => {
@@ -172,6 +198,9 @@ test('admin signup selection keeps owner approval workflow', async ({
   await expect(
     page.getByRole('link', { name: 'Request Admin Access' }),
   ).toHaveCount(1)
+  await expect(
+    page.getByRole('link', { name: 'Sign in', exact: true }),
+  ).toHaveAttribute('href', '/login?intent=admin')
 })
 
 test('restored navigation waits for the server role before rendering', async ({
