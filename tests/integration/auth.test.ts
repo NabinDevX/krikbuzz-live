@@ -28,9 +28,10 @@ process.env.VAPID_PRIVATE_KEY = 'test-private'
 process.env.VAPID_SUBJECT = 'mailto:test@example.com'
 process.env.OWNER_EMAIL = 'owner@example.test'
 process.env.BREVO_SENDER_EMAIL = 'krikbuzz@example.test'
+const { hmac } = await import('../../apps/api/src/services/auth')
 const { sendWicketAlerts } = await import('../../apps/worker/src/push')
 const { server, shutdown } = await import('../../apps/api/src/index')
-const { emailProvider } = await import('../../apps/api/src/runtime')
+const { emailProvider, redis } = await import('../../apps/api/src/runtime')
 let otp = ''
 const sentEmails: { subject: string; html: string; text: string }[] = []
 emailProvider.send = async (msg) => {
@@ -139,6 +140,8 @@ test('a rejected administrator can reapply with the same email', async () => {
   expect(rejection.html).toContain('/admin/request')
   expect(rejection.text).toContain('same email address')
 
+  expect((await post('auth/admin/request', credentials)).status).toBe(429)
+  await redis.del(`krikbuzz:otp:resend:admin:${hmac(email)}`)
   expect((await post('auth/admin/request', credentials)).status).toBe(202)
   expect((await post('auth/admin/request/verify', { email, otp })).status).toBe(
     202,
