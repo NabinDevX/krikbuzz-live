@@ -55,6 +55,11 @@ export function FanChatPanel({
           kind: 'warning',
           text: 'Rate limit reached (5 messages per 10 seconds). Please wait briefly.',
         })
+      } else if (apiErr.status === 503) {
+        setStatusMessage({
+          kind: 'error',
+          text: 'Chat moderation is temporarily unavailable. Messages cannot be posted until the server-side AI provider recovers.',
+        })
       } else {
         setStatusMessage({
           kind: 'error',

@@ -58,6 +58,7 @@ export function useFeed(
   const notifyWicket = useEffectEvent(async (ball: BallEvent) => {
     if (
       !notifyWickets ||
+      document.visibilityState !== 'visible' ||
       typeof Notification === 'undefined' ||
       Notification.permission !== 'granted'
     )
@@ -72,6 +73,7 @@ export function useFeed(
     try {
       // Mobile browsers may require notifications from the service worker.
       const registration = await navigator.serviceWorker?.getRegistration()
+      if (document.visibilityState !== 'visible') return
       if (registration?.active) {
         await registration.showNotification(title, notification)
         return
@@ -96,29 +98,55 @@ export function useFeed(
     let initialized = cursor > 0
     let delay = 250
     let live = false
+    let pausedForVisibility = document.visibilityState === 'hidden'
     let socket: WebSocket | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     let connectedAt = 0
+    const isDocumentHidden = () => document.visibilityState === 'hidden'
 
     const handleOnline = () => {
       if (closed) return
       setStatus('Reconnecting')
       delay = 250
-      if (!socket || socket.readyState === WebSocket.CLOSED) connect()
+      if (
+        !pausedForVisibility &&
+        (!socket || socket.readyState === WebSocket.CLOSED)
+      )
+        connect()
     }
     const handleOffline = () => {
       if (closed) return
-      socket?.close()
+      const activeSocket = socket
+      socket = undefined
+      activeSocket?.close()
       setStatus('Offline')
       setOfflineSnapshot(true)
+    }
+    const handleVisibility = () => {
+      if (closed) return
+      if (document.visibilityState === 'hidden') {
+        pausedForVisibility = true
+        if (timer) clearTimeout(timer)
+        const activeSocket = socket
+        socket = undefined
+        activeSocket?.close()
+        return
+      }
+      if (!pausedForVisibility) return
+      pausedForVisibility = false
+      setStatus(navigator.onLine ? 'Reconnecting' : 'Offline')
+      if (navigator.onLine) connect()
     }
 
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
+    document.addEventListener('visibilitychange', handleVisibility)
 
     async function connect() {
       if (
         closed ||
+        pausedForVisibility ||
+        isDocumentHidden() ||
         socket?.readyState === WebSocket.OPEN ||
         socket?.readyState === WebSocket.CONNECTING
       )
@@ -136,13 +164,22 @@ export function useFeed(
         try {
           const { matches } = await api<{ matches: MatchSummary[] }>('matches')
           const current = matches.find((m) => m.id === id)
-          if (closed || socket) return
+          if (closed || pausedForVisibility || isDocumentHidden() || socket)
+            return
           if (current) cursor = Math.max(0, current.seq - 50)
         } catch {
-          if (closed || socket) return
+          if (closed || pausedForVisibility || isDocumentHidden() || socket)
+            return
           cursor = 0
         }
-        if (closed || socket || !navigator.onLine) return
+        if (
+          closed ||
+          pausedForVisibility ||
+          isDocumentHidden() ||
+          socket ||
+          !navigator.onLine
+        )
+          return
       }
       const url = new URL('/ws', window.location.origin)
       url.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -150,27 +187,28 @@ export function useFeed(
       url.searchParams.set('since', String(cursor))
       url.searchParams.set('notifyReady', '1')
       connectedAt = performance.now()
+      let activeSocket: WebSocket
       try {
-        socket = new WebSocket(url)
+        activeSocket = new WebSocket(url)
       } catch {
         setStatus('Reconnecting')
         timer = setTimeout(connect, delay + Math.random() * delay * 0.25)
         delay = Math.min(delay * 2, 8000)
         return
       }
+      socket = activeSocket
 
-      socket.onopen = () => {
-        if (closed) return
+      activeSocket.onopen = () => {
+        if (closed || pausedForVisibility || socket !== activeSocket) return
         delay = 250
-        setStatus('Connected')
-        setOfflineSnapshot(false)
+        setStatus('Reconnecting')
         setLastLatencyMs(
           Math.max(1, Math.round(performance.now() - connectedAt)),
         )
       }
 
-      socket.onmessage = ({ data }) => {
-        if (closed) return
+      activeSocket.onmessage = ({ data }) => {
+        if (closed || pausedForVisibility || socket !== activeSocket) return
         let event: Record<string, any>
         try {
           event = JSON.parse(data)
@@ -179,6 +217,8 @@ export function useFeed(
         }
         if (event.type === 'caught_up') {
           live = true
+          setStatus('Connected')
+          setOfflineSnapshot(false)
           return
         }
         if (event.type !== 'ball') {
@@ -188,7 +228,7 @@ export function useFeed(
         const ball = event as BallEvent
         if (ball.seq <= cursor) return
         if (ball.seq !== cursor + 1) {
-          socket?.close()
+          activeSocket.close()
           return
         }
         cursor = ball.seq
@@ -200,13 +240,15 @@ export function useFeed(
         if (live && ball.isWicket) void notifyWicket(ball)
       }
 
-      socket.onerror = () => {
+      activeSocket.onerror = () => {
         // onclose will trigger reconnection
       }
 
-      socket.onclose = () => {
+      activeSocket.onclose = () => {
+        if (socket !== activeSocket) return
+        socket = undefined
         live = false
-        if (!closed) {
+        if (!closed && !pausedForVisibility) {
           setStatus(navigator.onLine ? 'Reconnecting' : 'Offline')
           if (!navigator.onLine) setOfflineSnapshot(true)
           timer = setTimeout(connect, delay + Math.random() * delay * 0.25)
@@ -220,6 +262,7 @@ export function useFeed(
       closed = true
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+      document.removeEventListener('visibilitychange', handleVisibility)
       if (timer) clearTimeout(timer)
       socket?.close()
     }

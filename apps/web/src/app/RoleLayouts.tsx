@@ -1,10 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   BarChart3,
-  Bot,
   LogOut,
   Menu,
-  MessageCircle,
   Play,
   Radio,
   ShieldCheck,
@@ -37,13 +35,6 @@ const publicNavigation: NavigationItem[] = [
 
 const fanNavigation: NavigationItem[] = [
   { label: 'Live Matches', to: '/fan/', icon: Radio },
-  {
-    label: 'Leaderboard',
-    to: '/matches/demo/leaderboard',
-    icon: BarChart3,
-  },
-  { label: 'Fan Chat', to: '/matches/demo/chat', icon: MessageCircle },
-  { label: 'Ask the Match', to: '/matches/demo/ask', icon: Bot },
 ]
 
 const adminNavigation: NavigationItem[] = [
@@ -80,12 +71,7 @@ function AppHeader({
     location.pathname === '/login' || location.pathname === '/signup'
   const isFanAccountPage = variant === 'fan' && location.pathname === '/account'
   const visibleNavigation = isFanAccountPage ? [] : navigation
-  const mobileNavigation =
-    variant === 'fan'
-      ? visibleNavigation.filter(
-          (item) => item.label === 'Fan Chat' || item.label === 'Ask the Match',
-        )
-      : visibleNavigation
+  const mobileNavigation = variant === 'fan' ? [] : visibleNavigation
   const desktopNavigationBreakpoint = isPublic ? 'md:flex' : 'lg:flex'
   const menuBreakpoint = isPublic ? 'md:hidden' : 'lg:hidden'
 
@@ -104,8 +90,7 @@ function AppHeader({
   const closeProfile = () => setProfileOpen(false)
   const handleSignOut = () => {
     signOut()
-    closeMenu()
-    closeProfile()
+    window.location.replace('/')
   }
 
   const renderNavigationItem = (item: NavigationItem, mobile = false) => {
@@ -267,7 +252,7 @@ function AppHeader({
             </div>
           )}
 
-          {visibleNavigation.length > 0 && (
+          {mobileNavigation.length > 0 && (
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
@@ -404,10 +389,11 @@ export function PublicLayout() {
 }
 
 export function FanLayout() {
+  const location = useLocation()
   return (
     <>
       <AppHeader variant="fan" brandTo="/fan/" navigation={fanNavigation} />
-      <PageFrame showFanBottomNav>
+      <PageFrame showFanBottomNav={location.pathname === '/fan/'}>
         <Outlet />
       </PageFrame>
     </>

@@ -59,7 +59,11 @@ export function AskMatchPanel({
       setQuestion('')
     } catch (err) {
       const apiErr = err as ApiError
-      setError(apiErr.message || 'Match assistant unavailable.')
+      setError(
+        apiErr.status === 503
+          ? 'Match assistant is temporarily unavailable because its server-side AI providers are not responding. Please try again later.'
+          : apiErr.message || 'Match assistant unavailable.',
+      )
     } finally {
       setBusy(false)
     }

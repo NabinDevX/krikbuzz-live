@@ -76,6 +76,8 @@ export function MatchCentrePage() {
     queryKey: ['matches'],
     queryFn: () => api('matches'),
     refetchInterval: 10000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always',
   })
   const matchInfo = matchesQuery.data?.matches.find((m) => m.id === id)
   const lastBall =
@@ -100,12 +102,14 @@ export function MatchCentrePage() {
     queryKey: [id, 'leaderboard'],
     queryFn: () => api(`${base}leaderboard`),
     refetchInterval: 10000,
+    refetchIntervalInBackground: false,
   })
 
   const commentaryQuery = useQuery<{ annotations: AnnotationEvent[] }>({
     queryKey: [id, 'commentary'],
     queryFn: () => api(`${base}commentary`),
     refetchInterval: 5000,
+    refetchIntervalInBackground: false,
   })
 
   const chatQuery = useQuery<{ messages: ChatMessage[] }>({
@@ -113,6 +117,7 @@ export function MatchCentrePage() {
     queryFn: () => api(`${base}chat`),
     enabled: tab === 'chat',
     refetchInterval: 5000,
+    refetchIntervalInBackground: false,
   })
 
   async function handleSimulate() {

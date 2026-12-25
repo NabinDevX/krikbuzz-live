@@ -41,6 +41,8 @@ export function HomePage() {
     queryKey: ['matches'],
     queryFn: () => api('matches', undefined, token),
     refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always',
   })
 
   const matches = matchesQuery.data?.matches ?? []

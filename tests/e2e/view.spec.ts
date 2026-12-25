@@ -279,6 +279,231 @@ test('open simulated match', async ({ page }) => {
   ).toBe(true)
 })
 
+test('fan match page keeps feature tabs inside the match and pauses when hidden', async ({
+  page,
+}) => {
+  const fanUser = { id: 'match-nav-fan', name: 'Match fan', role: 'fan' }
+  await page.addInitScript((user) => {
+    localStorage.setItem(
+      'krikbuzz-live-session',
+      JSON.stringify({
+        state: { ...user, token: 'match-nav-token' },
+        version: 0,
+      }),
+    )
+  }, fanUser)
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user: fanUser, predictions: [] } }),
+  )
+  await page.route('**/api/matches', (route) =>
+    route.fulfill({
+      json: {
+        matches: [
+          {
+            id: 'demo',
+            seq: 0,
+            state: startInnings(),
+            home: 'Coastal XI',
+            away: 'Hill XI',
+            simulated: true,
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/matches/demo/leaderboard', (route) =>
+    route.fulfill({ json: { leaderboard: [] } }),
+  )
+  await page.route('**/api/matches/demo/commentary', (route) =>
+    route.fulfill({ json: { annotations: [] } }),
+  )
+
+  let connections = 0
+  await page.routeWebSocket(/\/ws\?/, (socket) => {
+    connections += 1
+    socket.send(JSON.stringify({ type: 'caught_up', seq: 0 }))
+  })
+
+  await page.goto('/matches/demo')
+  const fanNavigation = page.getByRole('navigation', {
+    name: 'fan navigation',
+  })
+  const isMobile = await page.evaluate(
+    () => window.matchMedia('(max-width: 1023px)').matches,
+  )
+  await expect(fanNavigation.getByRole('link')).toHaveCount(isMobile ? 0 : 1)
+  for (const name of ['Leaderboard', 'Fan Chat', 'Ask the Match']) {
+    await expect(fanNavigation.getByRole('link', { name })).toHaveCount(0)
+  }
+  const matchSections = page.getByRole('navigation', {
+    name: 'Match sections',
+  })
+  await expect(
+    matchSections.getByRole('link', { name: 'Fan Chat' }),
+  ).toBeVisible()
+  await expect(
+    matchSections.getByRole('link', { name: 'Ask the Match' }),
+  ).toBeVisible()
+  await expect.poll(() => connections).toBe(1)
+  await expect(page.getByText('SIMULATED · Connected')).toBeVisible()
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(350)
+  expect(connections).toBe(1)
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect.poll(() => connections).toBe(2)
+  await expect(page.getByText('SIMULATED · Connected')).toBeVisible()
+})
+
+test('chat and Ask Match submit to their scoped API endpoints', async ({
+  page,
+}) => {
+  const fanUser = {
+    id: 'conversation-fan',
+    name: 'Conversation fan',
+    role: 'fan',
+  }
+  let postedChat:
+    { text: string; authorization: string | undefined } | undefined
+  let chatPostCount = 0
+  let askCount = 0
+  await page.addInitScript((user) => {
+    localStorage.setItem(
+      'krikbuzz-live-session',
+      JSON.stringify({
+        state: { ...user, token: 'conversation-token' },
+        version: 0,
+      }),
+    )
+  }, fanUser)
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user: fanUser, predictions: [] } }),
+  )
+  await page.route('**/api/matches', (route) =>
+    route.fulfill({
+      json: {
+        matches: [
+          {
+            id: 'demo',
+            seq: 0,
+            state: startInnings(),
+            home: 'Coastal XI',
+            away: 'Hill XI',
+            simulated: true,
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/matches/demo/leaderboard', (route) =>
+    route.fulfill({ json: { leaderboard: [] } }),
+  )
+  await page.route('**/api/matches/demo/commentary', (route) =>
+    route.fulfill({ json: { annotations: [] } }),
+  )
+  await page.route('**/api/matches/demo/chat', async (route) => {
+    if (route.request().method() === 'POST') {
+      chatPostCount += 1
+      postedChat = {
+        text: route.request().postDataJSON().text,
+        authorization: route.request().headers().authorization,
+      }
+      if (chatPostCount > 1) {
+        await route.fulfill({
+          status: 503,
+          json: { error: 'Moderation unavailable' },
+        })
+        return
+      }
+      await route.fulfill({
+        status: 201,
+        json: {
+          id: 'chat-1',
+          name: fanUser.name,
+          text: postedChat.text,
+          created_at: new Date().toISOString(),
+        },
+      })
+      return
+    }
+    await route.fulfill({
+      json: {
+        messages: postedChat
+          ? [
+              {
+                id: 'chat-1',
+                name: fanUser.name,
+                text: postedChat.text,
+                created_at: new Date().toISOString(),
+              },
+            ]
+          : [],
+      },
+    })
+  })
+  await page.route('**/api/matches/demo/ask', (route) => {
+    askCount += 1
+    return route.fulfill(
+      askCount === 1
+        ? {
+            json: {
+              answer: 'score: 0/0',
+              seq: 0,
+              provider: 'test',
+            },
+          }
+        : {
+            status: 503,
+            json: { error: 'Match assistant unavailable' },
+          },
+    )
+  })
+  await page.routeWebSocket(/\/ws\?/, (socket) => {
+    socket.send(JSON.stringify({ type: 'caught_up', seq: 0 }))
+  })
+
+  await page.goto('/matches/demo/chat')
+  await page.getByLabel('Chat message').fill('Great cover drive!')
+  await page.locator('form').getByRole('button').click()
+  await expect(page.getByText('Great cover drive!')).toBeVisible()
+  expect(postedChat).toEqual({
+    text: 'Great cover drive!',
+    authorization: 'Bearer conversation-token',
+  })
+  await page.getByLabel('Chat message').fill('Still here')
+  await page.locator('form').getByRole('button').click()
+  await expect(
+    page.getByRole('status').filter({ hasText: /server-side AI provider/ }),
+  ).toBeVisible()
+
+  await page.goto('/matches/demo/ask')
+  await page
+    .getByLabel('Ask a question about this match')
+    .fill('What is the current score?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.getByText('score: 0/0')).toBeVisible()
+  await page
+    .getByLabel('Ask a question about this match')
+    .fill('Who is the top scorer?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(
+    page.getByRole('alert').filter({ hasText: /server-side AI providers/ }),
+  ).toBeVisible()
+})
+
 test('removed profile and matches aliases show the not-found page', async ({
   page,
 }) => {
@@ -343,24 +568,18 @@ test('fan creates account and signs in again', async ({ page }) => {
     await expect(
       page.getByRole('navigation', { name: 'Fan shortcuts' }).locator('a'),
     ).toHaveCount(3)
-    await page.getByRole('button', { name: 'Open navigation menu' }).click()
-    const mobileNavigation = page.getByRole('navigation', {
-      name: 'Mobile navigation',
-    })
     await expect(
-      mobileNavigation.getByRole('link', { name: 'Fan Chat' }),
-    ).toBeVisible()
-    await expect(
-      mobileNavigation.getByRole('link', { name: 'Ask the Match' }),
-    ).toBeVisible()
-    await expect(
-      mobileNavigation.getByRole('link', { name: 'Leaderboard' }),
-    ).toHaveCount(0)
-    await page.getByRole('button', { name: 'Close navigation menu' }).click()
+      page.getByRole('button', { name: 'Open navigation menu' }),
+    ).toBeHidden()
   }
 
   await page.getByRole('button', { name: 'Open fan profile menu' }).click()
   await page.getByRole('menuitem', { name: 'Logout' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(
+    page.getByRole('heading', { name: 'Every ball brings fans closer.' }),
+  ).toBeVisible()
+
   await page.goto('/account')
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel('Email').fill('fan@example.test')
@@ -652,6 +871,9 @@ test('public, fan and admin layouts fit supported viewport widths', async ({
     })
     if (width >= desktopWidth) {
       await expect(navigation).toBeVisible()
+      await expect(menuButton).toBeHidden()
+    } else if (variant === 'fan') {
+      await expect(navigation).toBeHidden()
       await expect(menuButton).toBeHidden()
     } else {
       await expect(navigation).toBeHidden()
